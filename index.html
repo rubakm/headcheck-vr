@@ -73,6 +73,8 @@
   .scale i:first-child { border-radius: 6px 0 0 6px; } .scale i:nth-child(3) { border-radius: 0 6px 6px 0; }
   .scale em { position: absolute; top: -6px; width: 3px; height: 42px; background: #1d232b; border-radius: 2px; transform: translateX(-1px); }
   .scale em::after { content: attr(data-v); position: absolute; top: 44px; left: 50%; transform: translateX(-50%); font-style: normal; font-weight: 700; font-size: 12px; }
+  .pro .tw { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  @media (max-width: 560px) { .pro table { font-size: 12.5px; } .pro th, .pro td { padding-left: 4px; padding-right: 4px; } }
   .pro h4 { margin: 18px 0 6px; font-size: 14px; color: #0b5c6b; }
   .pro th.n, .pro td.n { text-align: right; white-space: nowrap; }
   .pro ul.rules { margin: 4px 0 12px; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
@@ -223,15 +225,15 @@
       <b>Detailed analysis</b>
       <p class="note">Engineering view of the same ride, for instructors and examiners. All values come from the 20 Hz ride log, which you can download below.</p>
       <h4>1. How the index was built</h4>
-      <table><thead><tr><th>Sub-score</th><th>Measures</th><th class="n">Score</th><th class="n">Weight</th><th class="n">Points</th></tr></thead><tbody id="proScore"></tbody></table>
+      <div class="tw"><table><thead><tr><th>Sub-score</th><th>Measures</th><th class="n">Score</th><th class="n">Weight</th><th class="n">Points</th></tr></thead><tbody id="proScore"></tbody></table></div>
       <h4>2. Today compared with this rider's normal</h4>
-      <div id="proBase"></div>
+      <div id="proBase" class="tw"></div>
       <h4>3. Lateral control (steering and lane keeping)</h4>
-      <table><tbody id="proLat"></tbody></table>
+      <div class="tw"><table><tbody id="proLat"></tbody></table></div>
       <h4>4. Longitudinal control (speed and braking)</h4>
-      <table><tbody id="proLon"></tbody></table>
+      <div class="tw"><table><tbody id="proLon"></tbody></table></div>
       <h4>5. Each hazard in detail</h4>
-      <table><thead><tr><th>Hazard</th><th class="n">Speed at onset</th><th class="n">Reaction</th><th class="n">Slowed to (4 s)</th><th class="n">Closest gap</th><th>Result</th></tr></thead><tbody id="proHaz"></tbody></table>
+      <div class="tw"><table><thead><tr><th>Hazard</th><th class="n">Speed at onset</th><th class="n">Reaction</th><th class="n">Slowed to (4 s)</th><th class="n">Closest gap</th><th>Result</th></tr></thead><tbody id="proHaz"></tbody></table></div>
       <h4>6. Decision rules used</h4>
       <ul class="rules" id="proRules"></ul>
       <button class="secondary" id="btnCsv">Download ride data (.csv, 20 samples per second)</button>
