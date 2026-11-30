@@ -8,6 +8,23 @@ It runs in Chrome on an Android phone inside a Cardboard-type headset (tested de
 - **Fleet dashboard:** https://rubakm.github.io/headcheck-vr/dashboard.html
 - **Watch a demo ride without a headset:** https://rubakm.github.io/headcheck-vr/?autostart=1&bot=tired
 
+## Demo for evaluators (about 5 minutes, no headset needed)
+
+Open the simulator on a laptop. The start page has a **Project demo** card:
+
+1. **Watch a simulated rider.** Pick *Rested*, then *Impaired*. A computer-controlled rider takes the full check while a **live measurements** panel shows speed, lane weaving (SDLP), red-light reactions, crashes and eyes-off-road, plus a feed of each hazard and its outcome. Use the **1× / 2× / 4×** playback buttons to speed it up. Each simulated rider is compared with its own normal, built from three rested rides simulated in the background, exactly as a real rider is after three good checks.
+2. **Ride it yourself.** *Start a practice ride*: `A`/`D` or `←`/`→` to lean, hold `Space` to brake, tap `Space` when the red light appears, `1 2 3` to answer. The live panel is shown for practice rides only; a recorded check never shows it.
+3. **Open the fleet dashboard** to see results over days and a validation run with simulated riders.
+
+The results page shows the verdict with reasons, the six sub-scores, a **ride chart** (lane position and speed over time, with hazards, red lights, crashes and braking marked), a hazard-by-hazard table and the raw measurements.
+
+### What changed in 2.1
+
+- Start page with a guided demo, live measurement panel with playback speed and stop, and a ride chart on the results page.
+- Simulated riders now get a personal baseline (three rested rides run in the background), so demo verdicts use the same comparison with the rider's own normal as real riders.
+- A ride that times out after a crash is now judged on its crashes and scores (for example Not fit) instead of being marked *not valid*.
+- Script files are versioned (`?v=2.1`), so phones never mix old and new code after an update.
+
 ## Why
 
 Two-wheeler riders are the largest group of road deaths in India: 74,897 of 1,68,491 deaths in 2022 (44.5%), with pedestrians next at 19.5% (MoRTH, *Road Accidents in India 2022*). Platform riders work long shifts, often at night, and nobody checks whether they are alert before a ride. A fatigued or impaired rider is a risk to the passenger, to pedestrians and to themselves.

@@ -150,6 +150,13 @@ ok(s1.completed && s1.durationS > 110 && s1.durationS < 150, `ride takes 110-150
   ok(qs.length === 3 && qs.every(q => q.options.length === 3 && q.correct >= 0 && q.correct < 3), '3 questions, 3 options each');
   ok(qs[0].options[qs[0].correct].label === String(HC.buildRoute(8).houseNo), 'memory question has the right house number');
   ok(JSON.parse(JSON.stringify(S)).log.t.length > 2000, 'session survives JSON round trip with full log');
+  const cut = JSON.parse(JSON.stringify(S)); cut.completed = false;
+  ok(HC.assess(cut, []).verdict === 'INVALID', 'a ride that stops early without crashes = INVALID');
+  const crashOut = JSON.parse(JSON.stringify(cut));
+  crashOut.collisions = [{ t: 40, ev: null, type: 'car', speed: 8 }, { t: 70, ev: null, type: 'bus', speed: 7 }];
+  ok(HC.assess(crashOut, []).verdict === 'NOT_FIT', 'a ride that times out after 2 crashes = NOT_FIT, not INVALID');
+  const oneCrash = JSON.parse(JSON.stringify(cut)); oneCrash.collisions = [{ t: 40, ev: null, type: 'car', speed: 8 }];
+  ok(['CAUTION', 'NOT_FIT'].indexOf(HC.assess(oneCrash, []).verdict) >= 0, 'a ride that times out after 1 crash is flagged, not INVALID');
 }
 
 // ---- speed ------------------------------------------------------------------

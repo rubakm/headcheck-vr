@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>HeadCheck VR 2 – Fit-to-Ride Simulator</title>
 <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-<script src="headcheck-core.js"></script>
-<script src="i18n.js"></script>
+<script src="headcheck-core.js?v=2.1"></script>
+<script src="i18n.js?v=2.1"></script>
 <style>
   :root { --ink:#14181d; --ink2:#5b6470; --line:#e3e6ea; --bg:#f3f1ec; --card:#fff; --accent:#0b5c6b; --amber:#f2a900;
           --good:#0a7d1c; --good-bg:#e4f4e6; --warn-bg:#fff2d9; --bad:#b8282a; --bad-bg:#fde7e7; --grey-bg:#eceff1; }
@@ -52,7 +52,48 @@
   #hint { position: fixed; left: 10px; bottom: 10px; z-index: 5; background: rgba(0,0,0,.62); color: #fff; font-size: 13px; padding: 8px 12px; border-radius: 9px; }
   #dbg { position: fixed; right: 8px; top: 8px; z-index: 6; background: rgba(0,0,0,.6); color: #9f9; font: 12px/1.3 ui-monospace, monospace; padding: 6px 8px; border-radius: 6px; white-space: pre; }
   #errbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: #b8282a; color: #fff; font: 12px/1.4 ui-monospace, monospace; padding: 6px 10px; white-space: pre-wrap; }
-  @media (max-width: 420px) { .row { grid-template-columns: 1fr; } }
+  .kicker { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+  .card h2 { margin: 3px 0 8px; font-size: 20px; line-height: 1.25; }
+  .lead { margin: 0 0 4px; color: #2f3740; font-size: 14.5px; }
+  .step { display: grid; grid-template-columns: 30px 1fr; gap: 10px; padding: 13px 0 4px; border-top: 1px solid var(--line); margin-top: 10px; }
+  .num { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #fff; display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+  .step p { margin: 2px 0 10px; color: var(--ink2); font-size: 13.5px; }
+  .step .secondary { margin-top: 0; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .seg button { background: #fff; color: var(--accent); font-weight: 650; padding: 8px 6px; line-height: 1.25; }
+  .seg button:hover, .secondary:hover, .btnlink:hover { background: #e8f3f5; }
+  .seg .tag { display: block; font-size: 11.5px; font-weight: 500; color: var(--ink2); }
+  .btnlink { display: block; text-align: center; text-decoration: none; border: 1px solid var(--accent); color: var(--accent); border-radius: 10px; padding: 11px 16px; font-size: 16px; }
+  .links { margin: 14px 0 0; font-size: 13.5px; color: var(--ink2); } .links a { color: var(--accent); font-weight: 600; }
+  .meas { display: grid; gap: 8px; margin-top: 10px; font-size: 13.5px; }
+  .meas div { display: grid; grid-template-columns: 104px 1fr; gap: 10px; } .meas span { color: var(--ink2); }
+  .chart svg { width: 100%; height: auto; display: block; margin-top: 8px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink2); margin-top: 6px; }
+  .legend i { display: inline-block; vertical-align: -1px; margin-right: 5px; } .legend .sw { width: 14px; height: 10px; border-radius: 2px; } .legend .dot { width: 8px; height: 8px; border-radius: 50%; }
+  #demoRow .seg { margin-top: 6px; }
+  #live { position: fixed; right: 12px; top: 12px; z-index: 6; width: 300px; max-height: calc(100vh - 24px); overflow: hidden; display: flex; flex-direction: column; gap: 8px;
+          background: rgba(10, 20, 24, 0.86); color: #eef6f7; border-radius: 12px; padding: 12px; font-size: 13px; box-shadow: 0 6px 24px rgba(0, 0, 0, .25); }
+  #live.hidden { display: none; }
+  #live .lv-head { display: flex; justify-content: space-between; align-items: baseline; }
+  #live .lv-head b { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: #9fe3ee; } #live .lv-head span { font-variant-numeric: tabular-nums; color: #cfe0e3; }
+  #live .lv-who { font-size: 15px; font-weight: 650; margin-top: -4px; }
+  #live .lv-prog { height: 4px; background: rgba(255, 255, 255, .15); border-radius: 2px; overflow: hidden; } #live .lv-prog i { display: block; height: 100%; width: 0; background: #f2a900; }
+  #live .lv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  #live .lv-grid div { background: rgba(255, 255, 255, .07); border-radius: 8px; padding: 6px 8px; }
+  #live .lv-grid span, #live .lv-lanebox > span { display: block; font-size: 11px; color: #a9c0c4; } #live .lv-grid b { font-size: 17px; font-variant-numeric: tabular-nums; }
+  #live .lane { position: relative; height: 16px; margin: 3px 0; border-radius: 4px; background: linear-gradient(90deg, rgba(220, 60, 61, .45) 0 13%, rgba(255, 255, 255, .12) 13% 87%, rgba(220, 60, 61, .45) 87% 100%); }
+  #live .lane::after { content: ''; position: absolute; left: 50%; top: 2px; bottom: 2px; border-left: 1px dashed rgba(255, 255, 255, .4); }
+  #live .lane i { position: absolute; top: 3px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: #fff; left: 50%; }
+  #live .lv-feed { display: flex; flex-direction: column; gap: 4px; overflow: hidden; min-height: 0; }
+  #live .lv-feed div { padding: 4px 8px; border-radius: 6px; background: rgba(255, 255, 255, .07); line-height: 1.35; }
+  #live .lv-feed .ok { color: #8fe39d; font-weight: 500; } #live .lv-feed .no { color: #ff9e9e; font-weight: 500; } #live .lv-feed .mid { color: #ffd27a; font-weight: 500; } #live .lv-feed .info { color: #d3e6e9; }
+  #live .lv-ctrl { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; color: #cfe0e3; }
+  #live .lv-ctrl button { min-height: 30px; padding: 3px 10px; font-size: 13px; background: transparent; color: #eef6f7; border-color: rgba(255, 255, 255, .45); }
+  #live .lv-ctrl button.on { background: #f2a900; color: #14181d; border-color: #f2a900; font-weight: 700; }
+  #live #lvStop { margin-left: auto; }
+  @media (max-width: 760px) { #live { width: auto; left: 8px; right: 8px; top: 8px; max-height: 46vh; padding: 9px; gap: 6px; font-size: 12px; }
+    #live .lv-feed, #live .lv-lanebox { display: none; } #live .lv-grid { grid-template-columns: repeat(3, 1fr); } #live .lv-grid b { font-size: 14px; } }
+  @media (max-width: 420px) { .row { grid-template-columns: 1fr; } .seg { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -61,11 +102,39 @@
 <div id="setup" class="overlay">
   <div class="top">
     <h1>HeadCheck VR · Fit-to-Ride</h1>
-    <p>2½-minute pre-shift check for delivery and bike-taxi riders</p>
+    <p>A 3-minute VR check of whether a delivery or bike-taxi rider is fit to ride right now</p>
     <div class="road"></div>
   </div>
   <div class="wrap">
     <div class="card">
+      <div class="kicker">Project demo</div>
+      <h2>See how it works in a few minutes</h2>
+      <p class="lead">The rider steers a scooter by tilting the head, brakes with the headset button and meets 11 everyday Indian road hazards. The system measures lane weaving, reaction times, attention, hazard handling, rules and memory, then says <b>Fit</b>, <b>Take a break</b> or <b>Not fit</b>, with reasons.</p>
+      <div class="step"><span class="num">1</span><div>
+        <b>Watch a simulated rider</b>
+        <p>A computer-controlled rider takes the check while live measurements appear beside the road. Watch a rested rider, then an impaired one, and compare.</p>
+        <div class="seg">
+          <button data-bot="rested">Rested<span class="tag">usually Fit</span></button>
+          <button data-bot="tired">Tired<span class="tag">usually flagged</span></button>
+          <button data-bot="impaired">Impaired<span class="tag">usually Not fit</span></button>
+        </div>
+      </div></div>
+      <div class="step"><span class="num">2</span><div>
+        <b>Ride it yourself on this computer</b>
+        <p><b>A / D</b> or <b>← / →</b> to lean, hold <b>Space</b> to brake, tap <b>Space</b> when the red light appears. A practice ride with hints; nothing is stored.</p>
+        <button class="secondary" id="btnTry">Start a practice ride</button>
+      </div></div>
+      <div class="step"><span class="num">3</span><div>
+        <b>See what a fleet operator sees</b>
+        <p>Riders' results over several days, each compared with the rider's own normal, and a validation run with simulated riders.</p>
+        <a class="btnlink" href="dashboard.html">Open the fleet dashboard</a>
+      </div></div>
+      <p class="links"><a href="#how">How it works</a> · <a href="https://github.com/rubakm/headcheck-vr" target="_blank" rel="noopener">Source code and documentation</a></p>
+    </div>
+
+    <div class="card">
+      <div class="kicker">Real check</div>
+      <h2>Check a rider</h2>
       <label for="riderId">Rider ID</label>
       <input id="riderId" type="text" placeholder="e.g. R-1042" autocomplete="off">
       <div class="hist" id="histLine"></div>
@@ -79,25 +148,29 @@
       <select id="mode">
         <option value="check">Fitness check (recorded)</option>
         <option value="practice">Practice ride (not recorded, with hints)</option>
-        <option value="demo-rested">Demo: watch a rested rider</option>
-        <option value="demo-tired">Demo: watch a tired rider</option>
-        <option value="demo-impaired">Demo: watch an impaired rider</option>
       </select>
       <label class="check"><input id="consent" type="checkbox"> The rider agreed to this check, knows they can stop at any time, and will stop if they feel dizzy or sick.</label>
       <div class="err" id="formErr"></div>
       <div class="status" id="xrStatus">Checking VR support…</div>
       <button class="primary" id="btnVR">Start in VR headset</button>
       <button class="secondary" id="btnFlat">Try without headset</button>
+      <p class="note">The language and vehicle chosen here are also used for the demo rides above.</p>
     </div>
-    <div class="card">
-      <b>How the rider controls the scooter</b>
-      <ul class="how">
-        <li><b>Tilt the head</b> left or right to lean and steer, like on a real bike.</li>
-        <li><b>Hold the headset button</b> to brake. Let go to ride on.</li>
-        <li><b>Tap the button</b> whenever the small red light appears at the edge of view.</li>
-        <li>Remember the <b>house number</b> announced at the start.</li>
-      </ul>
-      <p class="note">Without a headset: drag to look, <b>A / D</b> or <b>← / →</b> to lean, <b>Space</b> to brake and tap, <b>1 2 3</b> to answer. On a phone, tilt the phone to steer and touch the screen to brake.</p>
+
+    <div class="card" id="how">
+      <div class="kicker">How it works</div>
+      <h2>What the check measures</h2>
+      <p class="lead"><b>Tilt the head</b> left or right to lean and steer, like on a real bike. <b>Hold the headset button</b> to brake, and <b>tap</b> it whenever a small red light appears at the edge of view. Remember the <b>house number</b> from the delivery order.</p>
+      <div class="meas">
+        <div><b>Lane control</b><span>How much the rider weaves in the lane against wind gusts (SDLP), lane departures, kerb hits</span></div>
+        <div><b>Reactions</b><span>Brake reaction to sudden hazards; reaction to the red light (a detection-response task)</span></div>
+        <div><b>Attention</b><span>Red lights missed; longest look away from the road, for example when the phone rings</span></div>
+        <div><b>Hazards</b><span>Crashes, near misses and potholes hit across 11 situations, such as a pedestrian stepping out from behind a bus</span></div>
+        <div><b>Rules</b><span>Slowing for speed breakers, the school zone and a sharp turn; giving way to an ambulance; a shoulder check</span></div>
+        <div><b>Memory</b><span>Three questions after the ride: the house number, the animal passed, a safety judgement</span></div>
+      </div>
+      <p class="note">The six scores make a 0–100 fitness index. After three good rides, each new ride is also compared with the rider's own normal, so a slow but steady rider is not punished and a sudden drop is caught. Thresholds are provisional until tested with real riders. Results stay on the phone unless the operator downloads the result file.</p>
+      <p class="note">Without a headset: drag to look, <b>A / D</b> or <b>← / →</b> to lean, <b>Space</b> to brake and tap, <b>1 2 3</b> to answer, <b>Esc</b> to stop. On a phone, tilt the phone to steer and touch the screen to brake.</p>
     </div>
   </div>
 </div>
@@ -114,6 +187,11 @@
       <p class="note" id="resBase"></p>
     </div>
     <div class="card">
+      <b>The ride at a glance</b>
+      <div class="chart" id="resChart"></div>
+      <div class="legend"><span><i class="sw" style="background:rgba(11,92,107,.18)"></i>Hazard (numbers match the table below)</span><span><i class="dot" style="background:#1b8a3a"></i>Red light caught</span><span><i class="dot" style="background:#c62828"></i>Red light missed</span><span>✕ Crash</span><span><i class="sw" style="background:rgba(198,40,40,.22)"></i>Braking</span><span><i class="sw" style="height:0;border-top:2px dashed rgba(198,40,40,.6);border-radius:0"></i>Lane limits</span></div>
+    </div>
+    <div class="card">
       <b>Hazards and rules</b>
       <table><thead><tr><th>Situation</th><th>Outcome</th><th style="text-align:right">Detail</th></tr></thead><tbody id="resEvents"></tbody></table>
     </div>
@@ -121,6 +199,11 @@
       <b>Measurements</b>
       <table><tbody id="resMetrics"></tbody></table>
       <p class="note">The index combines lane control, reactions, attention, hazard handling, rules and memory. Once 3 good rides are stored on this phone, the verdict also compares today with this rider's own normal. Thresholds are provisional until calibrated with pilot riders.</p>
+    </div>
+    <div id="demoRow" class="hidden">
+      <p class="note" style="margin-top:16px">Watch another simulated rider and compare:</p>
+      <div class="seg"><button data-bot="rested">Rested</button><button data-bot="tired">Tired</button><button data-bot="impaired">Impaired</button></div>
+      <button class="secondary" id="btnHome">Back to the start page</button>
     </div>
     <button class="primary" id="btnSave">Download result file (.json)</button>
     <button class="secondary" id="btnShare">Share result file</button>
@@ -132,6 +215,22 @@
 <div id="loading" class="hidden">Preparing the road…</div>
 <div id="hint" class="hidden">Drag to look · <b>A/D</b> lean · <b>Space</b> brake/tap · <b>Esc</b> stop</div>
 <div id="dbg" class="hidden"></div>
+<div id="live" class="hidden">
+  <div class="lv-head"><b>Live measurements</b><span id="lvClock">0:00</span></div>
+  <div class="lv-who" id="lvWho"></div>
+  <div class="lv-prog"><i id="lvProg"></i></div>
+  <div class="lv-grid">
+    <div><span>Speed</span><b id="lvSpeed">–</b></div>
+    <div><span>Lane weaving (SDLP)</span><b id="lvSdlp">–</b></div>
+    <div><span>Red lights caught</span><b id="lvDrt">–</b></div>
+    <div><span>Red-light reaction</span><b id="lvDrtRt">–</b></div>
+    <div><span>Crashes</span><b id="lvCrash">0</b></div>
+    <div><span>Eyes off road</span><b id="lvEyes">–</b></div>
+  </div>
+  <div class="lv-lanebox"><span>Position in lane (kerb ← → traffic)</span><div class="lane"><i id="lvDot"></i></div><span id="lvLean"></span></div>
+  <div class="lv-feed" id="lvFeed"></div>
+  <div class="lv-ctrl"><span id="lvCtrlSpeed">Playback <button data-ts="1">1×</button> <button data-ts="2">2×</button> <button data-ts="4">4×</button></span><button id="lvStop">Stop</button></div>
+</div>
 <div id="errbar" class="hidden"></div>
 
 <!-- =============================== SCENE =============================== -->
@@ -179,8 +278,9 @@
     view: 'flat', inVR: false, acc: 0, lastWall: 0, phaseT: 0, clock: 0, calib: { roll0: 0, pitch0: 0, sdRoll: 0 }, calSamples: [],
     questions: [], qi: 0, answers: [], qT: 0, qWait: 0, dwell: 0, hover: -1, result: null, keyRoll: 0, keys: {}, held: false,
     startedAt: null, sessionT0: 0, world: null, cockpit: null, actorViews: {}, pool: {}, promptUntil: 0, flashUntil: 0,
-    frame: 0, fps: 0, fpsT: 0, fpsN: 0, practiceHint: {}, sirenKill: {}, jolt: 0
+    frame: 0, timescale: PARAM.timescale, fps: 0, fpsT: 0, fpsN: 0, practiceHint: {}, sirenKill: {}, jolt: 0
   };
+  var LIVE = { on: false };
   function tr(key, params) { return L10N.t(S.lang, key, params); }
 
   // ========================================================================================
@@ -1178,7 +1278,7 @@
     var hp = headPose();
     return { roll: hp.roll - S.calib.roll0 + S.keyRoll, yaw: hp.yaw, pitch: hp.pitch - S.calib.pitch0 };
   }
-  function simNow() { return S.sim.t + S.acc + Math.min(0.05, (performance.now() - S.lastWall) / 1000 * PARAM.timescale); }
+  function simNow() { return S.sim.t + S.acc + Math.min(0.05, (performance.now() - S.lastWall) / 1000 * S.timescale); }
   function buttonDown() {
     if (S.held) return; S.held = true;
     if (S.phase === 'ready' && !S.bot) beginCalib();
@@ -1227,7 +1327,7 @@
     if (!$('consent').checked && !demo) { $('formErr').textContent = 'Tick the consent box first.'; return; }
     $('formErr').textContent = '';
     S.riderId = id || ('DEMO-' + modeSel.slice(5)); S.lang = $('lang').value; S.vehicle = $('vehicle').value;
-    S.mode = demo ? 'demo' : modeSel; S.botName = demo ? modeSel.slice(5) : null;
+    S.mode = demo ? 'demo' : modeSel; S.botName = demo ? modeSel.slice(5) : null; S.timescale = PARAM.timescale;
     startSession(view);
   }
 
@@ -1268,9 +1368,12 @@
     camEl.object3D.rotation.order = 'YXZ';
     if (S.botName) { S.bot = new HC.Bot(S.botName, seed * 7919 + 13); S.bot.sim = S.sim; camEl.setAttribute('look-controls', 'enabled', false); camEl.object3D.rotation.set(0, 0, 0); }
     else camEl.setAttribute('look-controls', 'enabled', true);
+    S.demoHist = S.botName ? demoBaseline(seed) : null;
     S.questions = HC.makeQuestions(S.route); S.qi = 0; S.answers = []; S.result = null; S.acc = 0; S.held = false; S.keyRoll = 0;
     S.calib = { roll0: 0, pitch0: 0, sdRoll: 0 }; S.calSamples = []; S.startedAt = new Date().toISOString(); S.sessionT0 = performance.now();
     S.practiceHint = {}; S.heldStill = false; S.flashUntil = 0; S.jolt = 0; S.botHead = null; S.clock = 0;
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    liveInit();
     placeRig();
     $('setup').classList.add('hidden'); $('results').classList.add('hidden');
     setTimeout(function () { $('loading').classList.add('hidden'); }, 50);
@@ -1286,7 +1389,7 @@
     setPhase('setup'); S.bot = null;
     try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {}
     audioEngine(0, false); hideHUD(); stopSirens();
-    $('hint').classList.add('hidden');
+    $('hint').classList.add('hidden'); liveHide();
     $('formErr').textContent = msg || 'The check was stopped early and was not scored. Start again when ready.';
     $('setup').classList.remove('hidden');
     if (S.inVR) { try { sceneEl.exitVR(); } catch (e) {} }
@@ -1358,9 +1461,9 @@
       else if (f.type === 'horn') horn(view && view.root, f.dur || 0.8, f.low);
       else if (f.type === 'siren_on') { if (!view) { syncActors(); view = S.actorViews[f.actor]; } S.sirenKill[f.actor] = siren(view && view.root); }
       else if (f.type === 'siren_off') { if (S.sirenKill[f.actor]) S.sirenKill[f.actor](); S.sirenKill[f.actor] = null; }
-      else if (f.type === 'collision') { S.flashUntil = S.clock + 0.45; thud(6); if (S.mode === 'practice') prompt(tr('crash'), 1.2); }
+      else if (f.type === 'collision') { S.flashUntil = S.clock + 0.45; thud(6); if (S.mode === 'practice') prompt(tr('crash'), 1.2); if (LIVE.on) liveFeed('Crash', 'no'); }
       else if (f.type === 'pothole' || f.type === 'bump' || f.type === 'kerb') { thud(f.severity || 3); S.jolt = 0.12; }
-      else if (f.type === 'phone_ring') ring();
+      else if (f.type === 'phone_ring') { ring(); if (LIVE.on) liveFeed('The phone on the handlebar is ringing', 'mid'); }
     }
   }
 
@@ -1411,7 +1514,7 @@
       calib: S.calib, answers: S.answers, simulated: !!S.bot, condition: S.botName, sessionS: HC.round((performance.now() - S.sessionT0) / 1000, 1)
     });
     session.mode = S.mode;
-    var history = S.bot ? [] : loadHistory(S.riderId);
+    var history = S.bot ? (S.demoHist || []) : loadHistory(S.riderId);
     var A = HC.assess(session, history);
     S.result = { session: session, assess: A };
     if (S.mode === 'check' && !S.bot) saveHistory(S.riderId, A.summary);
@@ -1426,7 +1529,7 @@
   function verdictTick() { if (S.phaseT > 8) endSession(); }
   function endSession() {
     if (S.phase === 'results') return;
-    setPhase('results'); hideHUD(); $('hint').classList.add('hidden');
+    setPhase('results'); hideHUD(); $('hint').classList.add('hidden'); liveHide();
     if (S.inVR) { try { sceneEl.exitVR(); } catch (e) {} }
     showResults();
   }
@@ -1488,7 +1591,7 @@
 
   AFRAME.registerComponent('hc-loop', {
     tick: function (time, dtMs) {
-      var dt = Math.min(0.1, (dtMs || 16) / 1000) * PARAM.timescale;
+      var dt = Math.min(0.1, (dtMs || 16) / 1000) * S.timescale;
       S.frame++; S.clock += dt; S.phaseT += dt;
       S.fpsN++; S.fpsT += (dtMs || 16) / 1000; if (S.fpsT > 1) { S.fps = Math.round(S.fpsN / S.fpsT); S.fpsN = 0; S.fpsT = 0; }
       try {
@@ -1498,6 +1601,7 @@
         else if (S.phase === 'questions') questionsTick(dt);
         else if (S.phase === 'verdict') verdictTick(dt);
         if (S.phase !== 'setup' && S.phase !== 'results' && S.phase !== 'error') updateVisuals(dt);
+        if (LIVE.on && S.frame % 6 === 0) liveTick();
       } catch (e) { showErr(e.message + ' | ' + (e.stack || '').split('\n').slice(0, 3).join(' < ')); S.phase = 'error'; }
       if (PARAM.debug && S.frame % 10 === 0) {
         var info = sceneEl.renderer && sceneEl.renderer.info ? sceneEl.renderer.info.render : { calls: 0, triangles: 0 }, st = S.sim ? S.sim.st : {};
@@ -1531,8 +1635,9 @@
   }
   function showResults() {
     var R = S.result, A = R.assess, s = R.session, m = A.metrics, v = A.verdict, en = L10N.T.en;
-    $('resTitle').textContent = (S.bot ? 'Demo · ' : '') + s.riderId;
-    $('resSub').textContent = new Date(s.startedAt).toLocaleString() + ' · ' + (s.vehicle === 'auto' ? 'Auto-rickshaw' : 'Two-wheeler') + ' · ' + L10N.T[s.lang]._name + (S.mode === 'practice' ? ' · practice' : '');
+    var demoLike = !!S.bot || S.riderId === 'PRACTICE';
+    $('resTitle').textContent = S.bot ? 'Demo: simulated ' + S.botName + ' rider' : S.riderId === 'PRACTICE' ? 'Practice ride' : s.riderId;
+    $('resSub').textContent = new Date(s.startedAt).toLocaleString() + ' · ' + (s.vehicle === 'auto' ? 'Auto-rickshaw' : 'Two-wheeler') + ' · ' + L10N.T[s.lang]._name + (S.mode === 'practice' ? ' · practice' : '') + (S.bot ? ' · computer-controlled rider' : '');
     $('resVerdict').className = 'verdict v-' + v;
     $('resIcon').textContent = { FIT: '✓', CAUTION: '!', NOT_FIT: '✕', INVALID: '?' }[v];
     $('resV').textContent = tr('verdict_' + v); $('resVen').textContent = S.lang === 'en' ? '' : en['verdict_' + v];
@@ -1542,10 +1647,13 @@
     A.reasons.forEach(function (rs) { var li = document.createElement('li'); li.textContent = tr(rs.key, rs.params) + (S.lang === 'en' ? '' : '  ·  ' + L10N.t('en', rs.key, rs.params)); $('resReasons').appendChild(li); });
     var names = { control: 'Lane control', reaction: 'Reactions', attention: 'Attention', hazards: 'Hazards', rules: 'Rules', cognition: 'Memory' };
     $('resBars').innerHTML = Object.keys(names).map(function (k) { var x = A.scores[k]; return '<div class="bar"><span>' + names[k] + '</span><i style="--w:' + (x == null ? 0 : x) + '%"></i><b>' + (x == null ? '–' : x) + '</b></div>'; }).join('');
-    $('resBase').textContent = A.baseline.ready ? 'Compared with this rider\'s own normal (' + A.baseline.n + ' earlier good rides). Change score: ' + A.baseline.composite + ' (2 or more = take a break, 3.2 or more = not fit).'
+    $('resBase').textContent = A.baseline.ready ? (S.bot ? 'Compared with this simulated rider\'s own normal (' + A.baseline.n + ' rested rides simulated in the background).' : 'Compared with this rider\'s own normal (' + A.baseline.n + ' earlier good rides).') + ' Change score: ' + A.baseline.composite + ' (2 or more = take a break, 3.2 or more = not fit).'
       : 'Personal baseline: ' + A.baseline.n + ' of 3 good rides stored on this phone. Until then the verdict uses provisional fleet norms.';
-    $('resEvents').innerHTML = s.events.map(function (e) {
-      var o = evOutcome(e, m), name = EVNAME[e.kind] + (e.kind === 'animal' && e.animal ? ' (' + e.animal + ')' : '');
+    $('resChart').innerHTML = rideChart(s);
+    $('demoRow').classList.toggle('hidden', !demoLike);
+    $('btnRetest').classList.toggle('hidden', demoLike); $('btnNew').classList.toggle('hidden', demoLike);
+    $('resEvents').innerHTML = s.events.map(function (e, i) {
+      var o = evOutcome(e, m), name = (i + 1) + '. ' + EVNAME[e.kind] + (e.kind === 'animal' && e.animal ? ' (' + e.animal + ')' : '');
       return '<tr><td>' + name + '</td><td class="' + o[0] + '">' + o[1] + '</td><td class="n">' + o[2] + '</td></tr>';
     }).join('');
     var rows = [
@@ -1557,6 +1665,144 @@
     $('resMetrics').innerHTML = rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td class="n">' + r[1] + '</td></tr>'; }).join('');
     $('results').classList.remove('hidden'); $('results').scrollTop = 0;
   }
+  // ride chart for the results screen: lane position and speed over time, with hazards, red lights, crashes and braking
+  function rideChart(s) {
+    var L = s.log, n = L.t.length; if (n < 2) return '';
+    var W = 640, H = 258, x0 = 54, x1 = W - 8, T = L.t[n - 1] || 1, o = [];
+    var X = function (t) { return (x0 + (x1 - x0) * t / T).toFixed(1); };
+    var p1t = 18, p1b = 122, Y = function (y) { return (p1t + (p1b - p1t) * (2.2 - Math.max(-2.2, Math.min(2.2, y))) / 4.4).toFixed(1); };
+    var p2t = 160, p2b = 236, V = function (k) { return (p2b - (p2b - p2t) * Math.min(45, Math.max(0, k)) / 45).toFixed(1); };
+    var ink2 = '#5b6470', grid = '#e3e6ea', acc = '#0b5c6b';
+    o.push('<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Position in lane and speed over the ride">');
+    s.events.forEach(function (e, i) {
+      var t0 = e.onsetT, t1 = e.tDone;
+      if (t0 == null) for (var j = 0; j < n; j++) if (L.s[j] >= e.s0 - 8) { t0 = L.t[j]; break; }
+      if (t0 == null) return;
+      if (t1 == null || t1 <= t0) t1 = Math.min(T, t0 + 6);
+      var fill = e.collisions ? 'rgba(198,40,40,.14)' : 'rgba(11,92,107,.09)';
+      o.push('<rect x="' + X(t0) + '" y="' + p1t + '" width="' + Math.max(2, X(t1) - X(t0)).toFixed(1) + '" height="' + (p2b - p1t) + '" fill="' + fill + '"><title>' + (i + 1) + '. ' + EVNAME[e.kind] + '</title></rect>');
+      o.push('<text x="' + ((+X(t0) + +X(t1)) / 2).toFixed(1) + '" y="' + (p1t - 5) + '" font-size="11" text-anchor="middle" fill="' + ink2 + '">' + (i + 1) + '</text>');
+    });
+    [1.55, -1.55].forEach(function (y) { o.push('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(y) + '" y2="' + Y(y) + '" stroke="#c62828" stroke-opacity=".45" stroke-dasharray="4 4"/>'); });
+    o.push('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(0) + '" y2="' + Y(0) + '" stroke="' + grid + '"/>');
+    [15, 30, 45].forEach(function (k) { o.push('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + V(k) + '" y2="' + V(k) + '" stroke="' + grid + '"/><text x="' + (x0 - 6) + '" y="' + (+V(k) + 4) + '" font-size="11" text-anchor="end" fill="' + ink2 + '">' + k + (k === 45 ? ' km/h' : '') + '</text>'); });
+    o.push('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + p2b + '" y2="' + p2b + '" stroke="#b9c0c7"/>');
+    for (var tt = 0; tt <= T; tt += 30) o.push('<text x="' + X(tt) + '" y="' + (p2b + 15) + '" font-size="11" text-anchor="middle" fill="' + ink2 + '">' + tt + ' s</text>');
+    o.push('<text x="' + (x0 - 6) + '" y="' + (+Y(1.55) + 4) + '" font-size="11" text-anchor="end" fill="' + ink2 + '">traffic</text><text x="' + (x0 - 6) + '" y="' + (+Y(-1.55) + 4) + '" font-size="11" text-anchor="end" fill="' + ink2 + '">kerb</text>');
+    o.push('<text x="' + (x0 - 6) + '" y="' + (p1b + 21) + '" font-size="11" text-anchor="end" fill="' + ink2 + '">red light</text>');
+    var b0 = null;                                                      // braking spans under the speed line
+    for (var k = 0; k <= n; k++) {
+      var on = k < n && L.brk[k] > 0.05;
+      if (on && b0 == null) b0 = L.t[k];
+      if (!on && b0 != null) { o.push('<rect x="' + X(b0) + '" y="' + p2t + '" width="' + Math.max(1.5, X(L.t[k - 1]) - X(b0)).toFixed(1) + '" height="' + (p2b - p2t) + '" fill="rgba(198,40,40,.16)"/>'); b0 = null; }
+    }
+    var step = Math.max(1, Math.floor(n / 700)), py = [], pv = [];
+    for (var q = 0; q < n; q += step) { py.push(X(L.t[q]) + ',' + Y(L.y[q])); pv.push(X(L.t[q]) + ',' + V(L.v[q] * 3.6)); }
+    o.push('<polyline fill="none" stroke="' + acc + '" stroke-width="1.6" stroke-linejoin="round" points="' + py.join(' ') + '"/>');
+    o.push('<polyline fill="none" stroke="' + acc + '" stroke-width="1.6" stroke-linejoin="round" points="' + pv.join(' ') + '"/>');
+    (s.drt || []).forEach(function (d) {
+      if (d.outcome === 'cut') return;
+      var c = d.outcome === 'hit' ? '#1b8a3a' : d.outcome === 'miss' ? '#c62828' : '#c98100';
+      o.push('<circle cx="' + X(d.onset) + '" cy="' + (p1b + 17) + '" r="3.2" fill="' + c + '"><title>Red light: ' + (d.outcome === 'hit' ? Math.round(d.rt * 1000) + ' ms' : d.outcome) + '</title></circle>');
+    });
+    (s.collisions || []).forEach(function (c) { o.push('<text x="' + X(c.t) + '" y="' + (p1t + 12) + '" font-size="14" font-weight="700" text-anchor="middle" fill="#c62828">✕</text>'); });
+    o.push('</svg>');
+    return o.join('');
+  }
+
+  // live measurement panel (flat view, demo and practice rides only; never shown during a recorded check)
+  function liveHide() { LIVE.on = false; $('live').classList.add('hidden'); }
+  function liveInit() {
+    LIVE = { on: S.view === 'flat' && (!!S.bot || S.mode === 'practice'), drtN: 0, ann: {}, done: {}, n: 0, sdl: null, phase: '' };
+    $('live').classList.toggle('hidden', !LIVE.on);
+    if (!LIVE.on) return;
+    $('lvWho').textContent = S.bot ? 'Simulated ' + S.botName + ' rider' : 'You · practice ride';
+    $('lvFeed').innerHTML = ''; $('lvCrash').textContent = '0';
+    ['lvSpeed', 'lvSdlp', 'lvDrt', 'lvDrtRt', 'lvEyes'].forEach(function (id) { $(id).textContent = '–'; });
+    $('lvCtrlSpeed').classList.toggle('hidden', !S.bot);
+    liveSpeedButtons();
+  }
+  function liveFeed(text, cls) {
+    var f = $('lvFeed'), d = document.createElement('div'); d.className = cls || 'info'; d.textContent = text;
+    f.insertBefore(d, f.firstChild); while (f.childNodes.length > 7) f.removeChild(f.lastChild);
+  }
+  function liveSpeedButtons() { Array.prototype.forEach.call(document.querySelectorAll('#live [data-ts]'), function (b) { b.classList.toggle('on', +b.getAttribute('data-ts') === S.timescale); }); }
+  var PHASE_MSG = { ready: 'Waiting for the rider to press the button', calib: 'Calibrating: sit upright and look ahead', brief: 'Delivery order shown: remember the house number',
+    ride: 'Ride started', questions: 'Ride finished: three quick questions' };
+  function liveTick() {
+    var sim = S.sim; if (!sim) return;
+    var st = sim.st, L = sim.log;
+    if (S.phase !== LIVE.phase) {
+      LIVE.phase = S.phase;
+      if (PHASE_MSG[S.phase]) liveFeed(PHASE_MSG[S.phase], 'info');
+      if (S.phase === 'verdict' && S.result) { var A = S.result.assess; liveFeed('Verdict: ' + L10N.T.en['verdict_' + A.verdict] + (A.index != null ? ' · index ' + A.index : ''), { FIT: 'ok', CAUTION: 'mid', NOT_FIT: 'no', INVALID: 'mid' }[A.verdict]); }
+    }
+    if (LIVE.n++ % 5 === 0) {                                          // same clean-segment rule as the final SDLP
+      var mk = HC.cleanMask({ log: L, events: sim.events, collisions: sim.collisions }), ys = [];
+      for (var i = 0; i < mk.length; i++) if (mk[i]) ys.push(L.y[i]);
+      LIVE.sdl = ys.length > 100 ? HC.sd(ys) : null;
+    }
+    var sdl = LIVE.sdl;
+    $('lvClock').textContent = Math.floor(sim.t / 60) + ':' + String(Math.floor(sim.t % 60)).padStart(2, '0');
+    $('lvProg').style.width = Math.min(100, 100 * st.s / sim.path.length).toFixed(1) + '%';
+    $('lvSpeed').textContent = S.phase === 'ride' ? Math.round(st.v * 3.6) + ' km/h' : '–';
+    $('lvSdlp').textContent = sdl == null ? '–' : Math.round(sdl * 100) + ' cm';
+    var hits = 0, shown = 0, rts = [], all = sim.drt.list.concat(sim.drt.cur && sim.drt.cur.outcome === 'hit' ? [sim.drt.cur] : []);
+    all.forEach(function (x) { if (x.outcome === 'anticipation' || x.outcome === 'cut') return; shown++; if (x.outcome === 'hit') { hits++; rts.push(x.rt); } });
+    $('lvDrt').textContent = shown ? hits + ' / ' + shown : '–';
+    $('lvDrtRt').textContent = rts.length ? Math.round(1000 * HC.mean(rts)) + ' ms' : '–';
+    for (; LIVE.drtN < sim.drt.list.length; LIVE.drtN++) {
+      var x = sim.drt.list[LIVE.drtN];
+      if (x.outcome === 'hit') liveFeed('Red light caught in ' + Math.round(x.rt * 1000) + ' ms', 'ok');
+      else if (x.outcome === 'miss') liveFeed('Red light missed', 'no');
+      else if (x.outcome === 'anticipation') liveFeed('Pressed before the red light came on', 'mid');
+    }
+    $('lvCrash').textContent = sim.collisions.length;
+    var g = 0; sim.eyes.glances.forEach(function (q) { g = Math.max(g, q.d); });
+    $('lvEyes').textContent = sim.eyes.off ? 'looking away' : g ? 'longest ' + g.toFixed(1) + ' s' : 'on the road';
+    $('lvDot').style.left = (50 + Math.max(-2.1, Math.min(2.1, st.y)) / 2.1 * 50).toFixed(1) + '%';
+    $('lvDot').style.background = Math.abs(st.y) > CFG.departY ? '#ff6b6b' : '#ffffff';
+    $('lvLean').textContent = 'Head tilt ' + Math.round(st.roll || 0) + '° → lean ' + Math.round(st.cmd || 0) + '°';
+    sim.events.forEach(function (e) {
+      if (e.state !== 'pending' && !LIVE.ann[e.id]) { LIVE.ann[e.id] = 1; liveFeed('Coming up: ' + EVNAME[e.kind] + (e.kind === 'animal' && e.animal ? ' (' + e.animal + ')' : ''), 'info'); }
+      if (e.state === 'done' && !LIVE.done[e.id]) {
+        LIVE.done[e.id] = 1;
+        var ec = { kind: e.kind, rec: e.rec, collisions: sim.collisions.filter(function (c) { return c.ev === e.id; }).length };
+        var r = evOutcome(ec, { puddleKmh: e.rec.inPuddle ? Math.round((e.rec.puddleSpeed || 0) * 36) / 10 : 0 });
+        liveFeed(EVNAME[e.kind] + ': ' + r[1] + (r[2] ? ' (' + r[2] + ')' : ''), r[0]);
+      }
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('#live [data-ts]'), function (b) {
+    b.onclick = function () { b.blur(); if (!S.bot) return; S.timescale = +b.getAttribute('data-ts'); liveSpeedButtons(); };
+  });
+  $('lvStop').onclick = function () { this.blur(); abort(S.bot ? 'Demo stopped.' : 'Practice ride stopped. Nothing was stored.'); };
+
+  // demo and practice entry points on the start page
+  function startDemo(bot) {
+    S.riderId = 'DEMO-' + bot; S.lang = $('lang').value; S.vehicle = $('vehicle').value;
+    S.mode = 'demo'; S.botName = bot; S.timescale = PARAM.timescale; $('formErr').textContent = '';
+    startSession('flat');
+  }
+  function startPractice() {
+    S.riderId = 'PRACTICE'; S.lang = $('lang').value; S.vehicle = $('vehicle').value;
+    S.mode = 'practice'; S.botName = null; S.timescale = PARAM.timescale; $('formErr').textContent = '';
+    startSession('flat');
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('[data-bot]'), function (b) { b.onclick = function () { startDemo(b.getAttribute('data-bot')); }; });
+  $('btnTry').onclick = startPractice;
+  $('btnHome').onclick = function () { $('results').classList.add('hidden'); $('setup').classList.remove('hidden'); $('setup').scrollTop = 0; setPhase('setup'); };
+
+  // a simulated rider gets a personal baseline from three rested rides run headless, as a real rider would after three good checks
+  function demoBaseline(seed) {
+    var hist = [];
+    for (var b = 0; b < 3; b++) {
+      var sess = HC.runSession({ seed: (seed + 101 * (b + 1)) >>> 0, bot: 'rested', vehicle: S.vehicle, riderId: S.riderId });
+      hist.push(HC.assess(sess, hist.slice()).summary);
+    }
+    return hist;
+  }
+
   function resultFile() {
     var R = S.result, d = new Date(R.session.startedAt), pad = function (n) { return String(n).padStart(2, '0'); };
     var name = 'headcheck2_' + R.session.riderId.replace(/[^\w-]+/g, '_') + '_' + d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate()) + '-' + pad(d.getHours()) + pad(d.getMinutes()) + '.json';

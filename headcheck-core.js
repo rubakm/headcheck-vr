@@ -20,7 +20,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '2.0.0';
+  var VERSION = '2.1.0';
   var DEG = Math.PI / 180, RAD = 180 / Math.PI, G = 9.81;
 
   // ---------------------------------------------------------------------------
@@ -1009,7 +1009,8 @@
     }
     // validity checks (anti-gaming / headset not worn)
     var invalid = [];
-    if (!m.completed) invalid.push('incomplete');
+    // a ride that times out after a crash is judged on its crashes and scores, not marked invalid
+    if (!m.completed && !(m.collisions >= 1)) invalid.push('incomplete');
     if (m.headMotionDeg != null && m.headMotionDeg < 0.4) invalid.push('no_head_motion');
     if (m.drtAnticip >= 4) invalid.push('button_mashing');
     if (m.presses > 90) invalid.push('button_mashing');
@@ -1265,7 +1266,7 @@
 
   var API = {
     VERSION: VERSION, CONFIG: CONFIG, VEHICLES: VEHICLES, BLUEPRINT: BLUEPRINT, NORMS: NORMS, WEIGHTS: WEIGHTS, BOT_PROFILES: BOT_PROFILES,
-    mulberry32: mulberry32, hashString: hashString, randn: randn, round: round, mean: mean, sd: sd, median: median, mad: mad, clamp: clamp, wrapDeg: wrapDeg,
+    cleanMask: cleanMask, mulberry32: mulberry32, hashString: hashString, randn: randn, round: round, mean: mean, sd: sd, median: median, mad: mad, clamp: clamp, wrapDeg: wrapDeg,
     buildPath: buildPath, poseAt: poseAt, curvatureAt: curvatureAt, segIndex: segIndex, buildRoute: buildRoute,
     steerNorm: steerNorm, steerInverse: steerInverse, OneEuro: OneEuro,
     Sim: Sim, makeQuestions: makeQuestions, analyze: analyze, assess: assess, subscores: subscores, fitnessIndex: fitnessIndex,
