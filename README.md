@@ -18,7 +18,13 @@ Open the simulator on a laptop. The start page has a **Project demo** card:
 
 The results page shows the verdict with reasons, the seven sub-scores, a **ride chart** (lane position, grip used and speed over time, with hazards, skids, crashes and braking marked), a **vehicle-dynamics card** (friction-circle diagram, angles and forces, personal stopping distance), a hazard-by-hazard table and the raw measurements.
 
-### What changed in 2.2
+### What changed in 2.3
+
+- **New pass marks.** Fitness index below 30 = not fit to ride; 30 to 49 = take a rest, then ride carefully; 50 or more = fit. A verdict scale on the result page shows where the rider's score falls.
+- **Real rear-view mirrors.** A rear-facing camera renders the road behind into a texture; each mirror shows its half of that picture flipped left-right, so traffic coming up behind (the ambulance, the overtaking bike) appears in the mirrors as it would on a real vehicle. Both the two-wheeler and the auto-rickshaw have them. Add `?mirrors=0` to turn them off on a slow phone.
+- **Detailed analysis card.** How each sub-score contributes to the index; today vs the rider's own median with robust z-scores; lateral control (SDLP, mean lane position, time in lane, steering reversals, heading RMS, fitted control lag and R², lean and yaw rates); longitudinal control (mean and SD of speed, top speed, braking time, hard brakes, peak deceleration, TTC, headway, stopping distance); a per-hazard table (speed at onset, reaction, peak braking, closest gap, result); the decision rules; and a CSV download of the 20 Hz ride log.
+
+## What changed in 2.2
 
 - **No red light.** The button is only the brake. Attention now comes from looking away from the road; reactions from brake reaction and steering delay.
 - **Vehicle-dynamics analysis.** The engine tracks the angles and forces of the ride: lean (or steering) angle and its rate, yaw rate, heading error, sideways and braking g, and grip used from the tyres on a friction circle. Asking for more grip than the road has (for example braking hard while leaned over in the puddle) makes the vehicle skid and run wide. Closest time-to-collision, following gap and, for the auto-rickshaw, a rollover margin are measured. The results page shows a friction-circle diagram and the rider's own stopping distance (reaction distance + v² / 2a) on dry and wet roads.
@@ -81,7 +87,7 @@ Every session builds a new street from a random seed (parallel test forms), so r
 ## Verdict
 
 1. Seven sub-scores (lane control, reactions, attention, hazards, handling, rules, memory) combine into a **fitness index** out of 100.
-2. **Gates**: 2+ collisions → not fit; 1 collision → take a break; index below 45 → not fit; below 60 → take a break.
+2. **Gates**: index below 30 → not fit; 30 to 49 → take a rest, then ride carefully; 50 or more → fit. Safety overrides: 2+ collisions → not fit; 1 collision → at least a rest.
 3. **Personal baseline**: after 3 good rides, each check is also compared with the rider's own normal (median and spread of the last 10 good rides). A change score of 2.0 or more → take a break; 3.2 or more → not fit. This catches a rider who is still "average" but far below their own usual level.
 4. **Not valid** if the head barely moved (headset not worn), the button was mashed, or the ride was not finished.
 

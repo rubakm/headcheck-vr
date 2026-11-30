@@ -143,7 +143,7 @@ HC.CONFIG.drt.enabled = false;
   console.log(`  rested FIT ${pct('rested', ['FIT'])}% · tired flagged ${pct('tired', ['CAUTION', 'NOT_FIT'])}% · impaired NOT FIT ${pct('impaired', ['NOT_FIT'])}%`);
   ok(pct('rested', ['FIT']) >= 75, 'rested riders are mostly passed (specificity)');
   ok(pct('tired', ['CAUTION', 'NOT_FIT']) >= 50, 'tired riders are flagged at least half the time (v2.2 is deliberately easier to pass)');
-  ok(pct('impaired', ['NOT_FIT']) >= 80, 'impaired riders are stopped');
+  ok(pct('impaired', ['CAUTION', 'NOT_FIT']) >= 90, 'impaired riders are always flagged (v2.3: not fit only below a score of 30)');
   ok(tally.rested.INVALID + tally.tired.INVALID + tally.impaired.INVALID === 0, 'no false INVALID sessions');
 }
 

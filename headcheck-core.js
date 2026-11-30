@@ -20,7 +20,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '2.2.0';
+  var VERSION = '2.3.0';
   var DEG = Math.PI / 180, RAD = 180 / Math.PI, G = 9.81;
 
   // ---------------------------------------------------------------------------
@@ -1007,6 +1007,22 @@
     for (var q = 0; q < L.psi.length; q++) if (mask[q]) ps.push(L.psi[q] * RAD);
     m.peakLeanRateDeg = L.act ? round(lr, 1) : null;
     m.headingRmsDeg = ps.length > 100 ? round(Math.sqrt(mean(ps.map(function (x) { return x * x; }))), 2) : null;
+    // longitudinal control and lane occupancy over the whole ride (moving only)
+    var sp = [], brakingS = 0, inLane = 0, mov = 0, hard = 0, wasHard = false;
+    for (var k2 = 0; k2 < L.v.length; k2++) {
+      if (L.v[k2] < 1) continue;
+      mov++; sp.push(L.v[k2] * 3.6);
+      if (L.brk[k2] > 0.05) brakingS += 1 / L.hz;
+      if (Math.abs(L.y[k2]) <= CONFIG.departY) inLane++;
+      var hb = L.ax ? -L.ax[k2] > 0.4 * G : false;
+      if (hb && !wasHard) hard++; wasHard = hb;
+    }
+    m.meanSpeedKmh = sp.length ? round(mean(sp), 1) : null;
+    m.speedSdKmh = sp.length > 1 ? round(sd(sp), 1) : null;
+    m.maxSpeedKmh = sp.length ? round(Math.max.apply(null, sp), 1) : null;
+    m.brakingS = round(brakingS, 1);
+    m.hardBrakes = hard;
+    m.timeInLanePct = mov ? round(100 * inLane / mov, 1) : null;
     // personal stopping distance at cruise speed: reaction distance + braking distance v^2 / (2 mu g)
     var vc = veh.cruise, rt = m.brakeRT != null ? m.brakeRT : CONFIG.dyn.refReactS;
     m.reactDistM = round(vc * rt, 1);
@@ -1035,7 +1051,7 @@
   var BASE_KEYS = ['sdlp', 'brakeRT', 'controlLagMs', 'headingRmsDeg'];
   var BASE_FLOOR = { sdlp: 0.05, brakeRT: 0.15, controlLagMs: 70, headingRmsDeg: 0.8 };
   var LOWER_IS_WORSE = { minTTC: 1 };
-  var GATES = { cautionIndex: 60, notFitIndex: 45, cautionZ: 2.5, notFitZ: 3.8 };
+  var GATES = { cautionIndex: 50, notFitIndex: 30, cautionZ: 2.5, notFitZ: 3.8 };   // v2.3: score below 30 = not fit, below 50 = rest then ride carefully
 
   function goodness(x, anchors) {
     if (x == null || !isFinite(x)) return null;
@@ -1105,6 +1121,7 @@
     if (m.presses > 90) invalid.push('button_mashing');
     var level = 0, reasons = [];
     function bump(lv, key, params, sev) { level = Math.max(level, lv); reasons.push({ key: key, params: params || {}, sev: sev }); }
+    // two crashes in one short ride = not fit, whatever the score; one crash = at least a rest
     if (m.collisions >= 2) bump(2, 'reason_collisions', { n: m.collisions }, 10);
     else if (m.collisions === 1) bump(1, 'reason_collision', {}, 8);
     if (m.drtN && m.drtMissRate != null && m.drtMissRate >= 0.40) bump(2, 'reason_missed_lights', { n: m.drtN - m.drtHits - m.drtAnticip, total: m.drtN - m.drtAnticip }, 9);
@@ -1137,7 +1154,7 @@
     BASE_KEYS.forEach(function (k) { features[k] = m[k]; });
     return {
       metrics: m, scores: sc, index: index, verdict: verdict, invalid: invalid,
-      reasons: reasons.slice(0, 4), baseline: { n: base.n, ready: base.ready, z: z, composite: comp },
+      reasons: reasons.slice(0, 4), baseline: { n: base.n, ready: base.ready, z: z, composite: comp, med: base.med || null },
       summary: { at: S.startedAt, valid: !invalid.length, verdict: verdict, index: index, mode: S.mode, features: features }
     };
   }
@@ -1358,7 +1375,7 @@
   }
 
   var API = {
-    VERSION: VERSION, CONFIG: CONFIG, GATES: GATES, VEHICLES: VEHICLES, BLUEPRINT: BLUEPRINT, NORMS: NORMS, WEIGHTS: WEIGHTS, BOT_PROFILES: BOT_PROFILES,
+    VERSION: VERSION, CONFIG: CONFIG, GATES: GATES, VEHICLES: VEHICLES, BLUEPRINT: BLUEPRINT, NORMS: NORMS, WEIGHTS: WEIGHTS, BOT_PROFILES: BOT_PROFILES, BASE_KEYS: BASE_KEYS,
     cleanMask: cleanMask, mulberry32: mulberry32, hashString: hashString, randn: randn, round: round, mean: mean, sd: sd, median: median, mad: mad, clamp: clamp, wrapDeg: wrapDeg,
     buildPath: buildPath, poseAt: poseAt, curvatureAt: curvatureAt, segIndex: segIndex, buildRoute: buildRoute,
     steerNorm: steerNorm, steerInverse: steerInverse, OneEuro: OneEuro,

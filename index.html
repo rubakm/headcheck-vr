@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>HeadCheck VR 2 – Fit-to-Ride Simulator</title>
 <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-<script src="headcheck-core.js?v=2.2"></script>
-<script src="i18n.js?v=2.2"></script>
+<script src="headcheck-core.js?v=2.3"></script>
+<script src="i18n.js?v=2.3"></script>
 <style>
   :root { --ink:#14181d; --ink2:#5b6470; --line:#e3e6ea; --bg:#f3f1ec; --card:#fff; --accent:#0b5c6b; --amber:#f2a900;
           --good:#0a7d1c; --good-bg:#e4f4e6; --warn-bg:#fff2d9; --bad:#b8282a; --bad-bg:#fde7e7; --grey-bg:#eceff1; }
@@ -68,6 +68,15 @@
   .meas { display: grid; gap: 8px; margin-top: 10px; font-size: 13.5px; }
   .meas div { display: grid; grid-template-columns: 104px 1fr; gap: 10px; } .meas span { color: var(--ink2); }
   .chart svg { width: 100%; height: auto; display: block; margin-top: 8px; }
+  .scale { position: relative; height: 30px; margin: 10px 0 18px; border-radius: 6px; overflow: visible; display: flex; font-size: 11.5px; }
+  .scale i { display: flex; align-items: center; justify-content: center; color: #fff; font-style: normal; font-weight: 600; }
+  .scale i:first-child { border-radius: 6px 0 0 6px; } .scale i:nth-child(3) { border-radius: 0 6px 6px 0; }
+  .scale em { position: absolute; top: -6px; width: 3px; height: 42px; background: #1d232b; border-radius: 2px; transform: translateX(-1px); }
+  .scale em::after { content: attr(data-v); position: absolute; top: 44px; left: 50%; transform: translateX(-50%); font-style: normal; font-weight: 700; font-size: 12px; }
+  .pro h4 { margin: 18px 0 6px; font-size: 14px; color: #0b5c6b; }
+  .pro th.n, .pro td.n { text-align: right; white-space: nowrap; }
+  .pro ul.rules { margin: 4px 0 12px; padding-left: 18px; font-size: 13.5px; line-height: 1.55; }
+  .pro .zbad { color: #c62828; font-weight: 600; } .pro .zmid { color: #b26a00; font-weight: 600; }
   .dyn { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; gap: 16px; align-items: start; }
   @media (max-width: 560px) { .dyn { grid-template-columns: 1fr; } }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink2); margin-top: 6px; }
@@ -111,7 +120,7 @@
     <div class="card">
       <div class="kicker">Project demo</div>
       <h2>See how it works in a few minutes</h2>
-      <p class="lead">The rider steers a scooter by tilting the head, brakes with the headset button and meets 11 everyday Indian road hazards. The system measures lane weaving, reaction times, attention, hazard handling, rules and memory, then says <b>Fit</b>, <b>Take a break</b> or <b>Not fit</b>, with reasons.</p>
+      <p class="lead">The rider steers a scooter by tilting the head, brakes with the headset button and meets 11 everyday Indian road hazards. The system measures lane weaving, reaction times, attention, hazard handling, rules and memory, then says <b>Fit</b> (score 50+), <b>Take a rest, then ride carefully</b> (30–49) or <b>Not fit</b> (below 30), with reasons and a detailed engineering analysis.</p>
       <div class="step"><span class="num">1</span><div>
         <b>Watch a simulated rider</b>
         <p>A computer-controlled rider takes the check while live measurements appear beside the road. Watch a rested rider, then an impaired one, and compare.</p>
@@ -185,6 +194,7 @@
     <div class="verdict" id="resVerdict"><div class="icon" id="resIcon">✓</div><div><h2 id="resV"></h2><div class="en" id="resVen"></div><p id="resAction"></p></div></div>
     <div class="card">
       <div class="score"><b id="resIndex">–</b><span>/ 100 fitness index</span></div>
+      <div class="scale" id="resScale"></div>
       <ul class="reasons" id="resReasons"></ul>
       <div class="bars" id="resBars"></div>
       <p class="note" id="resBase"></p>
@@ -208,6 +218,23 @@
       <b>Measurements</b>
       <table><tbody id="resMetrics"></tbody></table>
       <p class="note">The index combines lane control, reactions, attention, hazards, handling (vehicle dynamics), rules and memory. Once 3 good rides are stored on this phone, the verdict also compares today with this rider's own normal. Thresholds are provisional until calibrated with pilot riders.</p>
+    </div>
+    <div class="card pro">
+      <b>Detailed analysis</b>
+      <p class="note">Engineering view of the same ride, for instructors and examiners. All values come from the 20 Hz ride log, which you can download below.</p>
+      <h4>1. How the index was built</h4>
+      <table><thead><tr><th>Sub-score</th><th>Measures</th><th class="n">Score</th><th class="n">Weight</th><th class="n">Points</th></tr></thead><tbody id="proScore"></tbody></table>
+      <h4>2. Today compared with this rider's normal</h4>
+      <div id="proBase"></div>
+      <h4>3. Lateral control (steering and lane keeping)</h4>
+      <table><tbody id="proLat"></tbody></table>
+      <h4>4. Longitudinal control (speed and braking)</h4>
+      <table><tbody id="proLon"></tbody></table>
+      <h4>5. Each hazard in detail</h4>
+      <table><thead><tr><th>Hazard</th><th class="n">Speed at onset</th><th class="n">Reaction</th><th class="n">Slowed to (4 s)</th><th class="n">Closest gap</th><th>Result</th></tr></thead><tbody id="proHaz"></tbody></table>
+      <h4>6. Decision rules used</h4>
+      <ul class="rules" id="proRules"></ul>
+      <button class="secondary" id="btnCsv">Download ride data (.csv, 20 samples per second)</button>
     </div>
     <div id="demoRow" class="hidden">
       <p class="note" style="margin-top:16px">Watch another simulated rider and compare:</p>
@@ -271,7 +298,7 @@
   var PARAM = {
     bot: Q.get('bot'), lang: Q.get('lang'), vehicle: Q.get('vehicle'), seed: Q.get('seed') ? (+Q.get('seed') >>> 0) : null,
     timescale: Math.max(0.25, Math.min(8, +Q.get('timescale') || 1)), autostart: Q.get('autostart') === '1',
-    rider: Q.get('rider'), wind: Q.get('wind') != null ? +Q.get('wind') : null, debug: Q.get('debug') === '1'
+    rider: Q.get('rider'), wind: Q.get('wind') != null ? +Q.get('wind') : null, debug: Q.get('debug') === '1', mirrors: Q.get('mirrors') !== '0'
   };
   var $ = function (id) { return document.getElementById(id); };
   var sceneEl = $('scene'), rigEl = $('rig'), seatEl = $('seat'), camEl = $('cam');
@@ -1085,6 +1112,10 @@
       prim(bb, null, GEO.cyl, -0.3, 0.02, 0, 0.022, 0.12, 0.022, '#111', 0, 0, Math.PI / 2); prim(bb, null, GEO.cyl, 0.3, 0.02, 0, 0.022, 0.12, 0.022, '#111', 0, 0, Math.PI / 2);
       prim(bb, null, GEO.box, 0.3, 0.035, 0.02, 0.09, 0.055, 0.11, '#3b3b3b'); prim(bb, null, GEO.box, -0.3, 0.035, 0.02, 0.09, 0.055, 0.11, '#3b3b3b');
       prim(bb, null, GEO.box, 0.16, 0.09, -0.03, 0.085, 0.16, 0.014, '#0d0d0d', 0, -0.55);
+      [-1, 1].forEach(function (sd) {                                                  // A-pillar mirrors
+        prim(b, null, GEO.cyl6, sd * 0.75, 1.3, -1.0, 0.008, 0.12, 0.008, '#222', 0, 0, sd * Math.PI / 2);
+        prim(b, null, GEO.sph, sd * 0.84, 1.3, -1.0, 0.085, 0.056, 0.026, '#1b1b1b', -sd * 0.35);
+      });
       var glass = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.68), new THREE.MeshBasicMaterial({ color: '#cfe8f0', transparent: true, opacity: 0.1, depthWrite: false, fog: false }));
       glass.position.set(0, 1.5, -1.02); g.add(glass);
     }
@@ -1093,7 +1124,53 @@
     speedo.mesh.position.set(0, 0.052, -0.02); speedo.mesh.rotation.x = -1.07; bars.add(speedo.mesh);
     var phone = makePanel(256, 448, 0.072, 0.13, 50); phone.mesh.material.depthTest = true; phone.mesh.visible = true;
     phone.mesh.position.set(0.16, 0.094, -0.022); phone.mesh.rotation.x = -0.55; bars.add(phone.mesh);
-    return { root: g, bars: bars, speedo: speedo, phone: phone, lastSpeed: -1, phoneState: '' };
+    var ck = { root: g, bars: bars, speedo: speedo, phone: phone, lastSpeed: -1, phoneState: '' };
+    addMirrors(ck, vehicle);
+    return ck;
+  }
+  // Real rear-view mirrors: one rear-facing camera renders the road behind into a small texture; each mirror shows its
+  // half of that picture flipped left-right, exactly as a mirror does (left mirror = what is behind on your left).
+  function addMirrors(ck, vehicle) {
+    var r = sceneEl.renderer;
+    if (!r || !THREE.WebGLRenderTarget || !THREE.PerspectiveCamera || !r.setRenderTarget || PARAM.mirrors === false) return;
+    var mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+    var rt = new THREE.WebGLRenderTarget(mobile ? 384 : 512, mobile ? 124 : 166, { depthBuffer: true });
+    rt.texture.generateMipmaps = false; rt.texture.userData.shared = true; rt.texture.minFilter = THREE.LinearFilter; rt.texture.magFilter = THREE.LinearFilter;
+    var cam = new THREE.PerspectiveCamera(24, 3.1, 0.6, 160);
+    if (vehicle === 'bike') cam.position.set(0, 1.36, 0.25); else cam.position.set(0, 1.3, 0.75);
+    cam.rotation.set(-0.035, Math.PI, 0);                     // look straight back, a touch down at the road
+    ck.root.add(cam);
+    var mat = new THREE.MeshBasicMaterial({ map: rt.texture, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    var meshes = [];
+    [-1, 1].forEach(function (sd) {
+      var geo = new THREE.CircleGeometry(1, 28), uv = geo.attributes.uv;
+      for (var i = 0; i < uv.count; i++) {
+        var u = uv.getX(i);
+        uv.setX(i, sd < 0 ? 1 - 0.5 * u : 0.5 - 0.5 * u);     // flip + pick the left or right half of the rear picture
+      }
+      uv.needsUpdate = true;
+      var m = new THREE.Mesh(geo, mat);
+      if (vehicle === 'bike') { m.position.set(sd * 0.3, 0.32, 0.0095); m.scale.set(0.06, 0.039, 1); ck.bars.add(m); }
+      else { m.position.set(sd * 0.84, 1.3, -0.97); m.rotation.y = -sd * 0.35; m.scale.set(0.072, 0.047, 1); ck.root.add(m); }
+      meshes.push(m);
+    });
+    ck.mirror = { rt: rt, cam: cam, meshes: meshes, mat: mat, every: mobile ? 3 : 2 };
+  }
+  function renderMirrors() {
+    var ck = S.cockpit, M = ck && ck.mirror, r = sceneEl.renderer;
+    if (!M || !r || S.frame % M.every) return;
+    var xr = r.xr ? r.xr.enabled : false, sh = r.shadowMap ? r.shadowMap.autoUpdate : false, cur = r.getRenderTarget ? r.getRenderTarget() : null;
+    M.meshes.forEach(function (m) { m.visible = false; });   // never sample the texture we are drawing into
+    try {
+      if (r.xr) r.xr.enabled = false;
+      if (r.shadowMap) r.shadowMap.autoUpdate = false;
+      r.setRenderTarget(M.rt); r.clear(); r.render(sceneEl.object3D, M.cam);
+    } finally {
+      r.setRenderTarget(cur);
+      if (r.xr) r.xr.enabled = xr;
+      if (r.shadowMap) r.shadowMap.autoUpdate = sh;
+      M.meshes.forEach(function (m) { m.visible = true; });
+    }
   }
 
   var HUD = {};
@@ -1352,7 +1429,7 @@
   }
   function clearScene() {
     if (S.world) { sceneEl.object3D.remove(S.world); disposeTree(S.world); S.world = null; }
-    if (S.cockpit) { rigEl.object3D.remove(S.cockpit.root); disposeTree(S.cockpit.root); S.cockpit = null; }
+    if (S.cockpit) { rigEl.object3D.remove(S.cockpit.root); disposeTree(S.cockpit.root); if (S.cockpit.mirror) S.cockpit.mirror.rt.dispose(); S.cockpit = null; }
     Object.keys(S.actorViews).forEach(function (k) { var v = S.actorViews[k]; sceneEl.object3D.remove(v.root); disposeTree(v.root); });
     Object.keys(S.pool).forEach(function (k) { S.pool[k].forEach(function (v) { disposeTree(v.root); }); });
     S.actorViews = {}; S.pool = {};
@@ -1610,7 +1687,7 @@
         else if (S.phase === 'ride') rideTick(dt);
         else if (S.phase === 'questions') questionsTick(dt);
         else if (S.phase === 'verdict') verdictTick(dt);
-        if (S.phase !== 'setup' && S.phase !== 'results' && S.phase !== 'error') updateVisuals(dt);
+        if (S.phase !== 'setup' && S.phase !== 'results' && S.phase !== 'error') { updateVisuals(dt); renderMirrors(); }
         if (LIVE.on && S.frame % 6 === 0) liveTick();
       } catch (e) { showErr(e.message + ' | ' + (e.stack || '').split('\n').slice(0, 3).join(' < ')); S.phase = 'error'; }
       if (PARAM.debug && S.frame % 10 === 0) {
@@ -1673,8 +1750,90 @@
     ];
     $('resGG').innerHTML = ggChart(s); $('resDyn').innerHTML = dynRows(m).map(function (r) { return '<tr><td>' + r[0] + '</td><td class="n">' + r[1] + '</td></tr>'; }).join('');
     $('resStop').innerHTML = 'At ' + Math.round(HC.VEHICLES[s.vehicle].cruise * 3.6) + ' km/h your stopping distance is <b>' + m.stopDistDryM + ' m</b> on a dry road and <b>' + m.stopDistWetM + ' m</b> on a wet one: ' + m.reactDistM + ' m travelled while reacting (' + (m.brakeRT != null ? HC.round(m.brakeRT, 2) + ' s, your brake reaction' : '1.0 s, a typical reaction') + ') plus braking distance v² / (2 × deceleration).';
+    var GT = HC.GATES, ix = A.index == null ? null : Math.max(0, Math.min(100, A.index));
+    $('resScale').innerHTML = '<i style="width:' + GT.notFitIndex + '%;background:#c62828">Not fit</i><i style="width:' + (GT.cautionIndex - GT.notFitIndex) + '%;background:#c98100">Rest</i><i style="width:' + (100 - GT.cautionIndex) + '%;background:#2e7d32">Fit</i>' + (ix == null ? '' : '<em style="left:' + ix + '%" data-v="' + A.index + '"></em>');
+    proAnalysis(s, A, m);
     $('resMetrics').innerHTML = rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td class="n">' + r[1] + '</td></tr>'; }).join('');
     $('results').classList.remove('hidden'); $('results').scrollTop = 0;
+  }
+  // ---------- detailed (professional) analysis ----------
+  function td(x, cls) { return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + x + '</td>'; }
+  function fmt(x, d, u) { return x == null || !isFinite(x) ? '–' : HC.round(x, d) + (u || ''); }
+  function proAnalysis(s, A, m) {
+    var W = HC.WEIGHTS, sc = A.scores, wsum = 0;
+    var what = { control: 'lane weaving, departures, kerb hits, control lag', reaction: 'brake reaction to sudden hazards', attention: 'looks away from the road, mirror and shoulder checks',
+      hazards: 'outcome of each hazard: safe, near miss or crash', handling: 'grip used, skids, time-to-collision, tailgating', rules: 'speed limits, school zone, give way', cognition: 'questions answered while riding' };
+    var names = { control: 'Lane control', reaction: 'Reactions', attention: 'Attention', hazards: 'Hazards', handling: 'Handling', rules: 'Rules', cognition: 'Memory' };
+    Object.keys(W).forEach(function (k) { if (sc[k] != null) wsum += W[k]; });
+    var tot = 0, html = Object.keys(W).map(function (k) {
+      var x = sc[k], pts = x == null ? null : x * W[k] / (wsum || 1); if (pts != null) tot += pts;
+      return '<tr>' + td(names[k]) + td(what[k]) + td(x == null ? '–' : x, 'n') + td(Math.round(W[k] * 100) + '%', 'n') + td(pts == null ? '–' : pts.toFixed(1), 'n') + '</tr>';
+    }).join('');
+    $('proScore').innerHTML = html + '<tr><td colspan="4"><b>Fitness index</b> (weighted mean of the sub-scores)</td>' + td('<b>' + Math.round(tot) + '</b>', 'n') + '</tr>';
+    // baseline
+    var B = A.baseline, lab = { sdlp: ['Lane weaving (SDLP)', 100, ' cm', 0], brakeRT: ['Brake reaction', 1, ' s', 2], controlLagMs: ['Steering control lag', 1, ' ms', 0], headingRmsDeg: ['Heading wobble (RMS)', 1, '°', 1] };
+    if (B.ready && B.med) {
+      $('proBase').innerHTML = '<table><thead><tr><th>Measure</th><th class="n">Today</th><th class="n">Usual (median)</th><th class="n">Change (z)</th></tr></thead><tbody>' +
+        (HC.BASE_KEYS || Object.keys(lab)).map(function (k) {
+          var L = lab[k] || [k, 1, '', 2], z = B.z[k];
+          var cls = z == null ? '' : z >= HC.GATES.notFitZ ? 'zbad' : z >= HC.GATES.cautionZ ? 'zmid' : '';
+          return '<tr>' + td(L[0]) + td(m[k] == null ? '–' : HC.round(m[k] * L[1], L[3]) + L[2], 'n') + td(B.med[k] == null ? '–' : HC.round(B.med[k] * L[1], L[3]) + L[2], 'n') + td(z == null ? '–' : (z > 0 ? '+' : '') + z, 'n ' + cls) + '</tr>';
+        }).join('') + '<tr><td colspan="3"><b>Overall change score</b> (root-mean-square of the worse-than-usual z values)</td>' + td('<b>' + (B.composite == null ? '–' : B.composite) + '</b>', 'n') + '</tr></tbody></table>' +
+        '<p class="note">z = (today − usual) ÷ robust spread (1.48 × median absolute deviation of the last good rides, with a minimum). Positive means worse than usual. ' + HC.GATES.cautionZ + ' or more = take a rest; ' + HC.GATES.notFitZ + ' or more = not fit.</p>';
+    } else $('proBase').innerHTML = '<p class="note">Not available yet: ' + B.n + ' of 3 good rides are stored for this rider. After 3 good rides, each new ride is compared with the rider\'s own median using robust z-scores, which catches tiredness even in a rider whose normal is better than average.</p>';
+    var rowsOf = function (a) { return a.map(function (r) { return '<tr>' + td(r[0]) + td(r[1], 'n') + '</tr>'; }).join(''); };
+    $('proLat').innerHTML = rowsOf([
+      ['Standard deviation of lane position (SDLP), straight road', fmt(m.sdlp == null ? null : m.sdlp * 100, 1, ' cm')],
+      ['Mean lane position (+ = right of centre)', fmt(m.meanLanePos == null ? null : m.meanLanePos * 100, 0, ' cm')],
+      ['Time inside the lane', fmt(m.timeInLanePct, 1, ' %')],
+      ['Lane departures / kerb hits', m.departures + ' / ' + m.kerbHits],
+      ['Steering reversals (lean changes > 2°)', fmt(m.reversalRate, 1, ' per min')],
+      ['Heading error (RMS)', fmt(m.headingRmsDeg, 2, '°')],
+      ['Control lag (head lean → vehicle, fitted model)', m.controlLagMs != null ? m.controlLagMs + ' ms (fit R² ' + fmt(m.controlFitR2, 2) + ')' : '–'],
+      ['Peak lean angle / peak lean rate', fmt(m.peakLeanDeg, 1, '°') + ' / ' + fmt(m.peakLeanRateDeg, 0, '°/s')],
+      ['Peak yaw rate', fmt(m.peakYawRateDeg, 1, '°/s')]
+    ]);
+    $('proLon').innerHTML = rowsOf([
+      ['Mean speed ± SD (moving)', fmt(m.meanSpeedKmh, 1) + ' ± ' + fmt(m.speedSdKmh, 1) + ' km/h'],
+      ['Top speed', fmt(m.maxSpeedKmh, 1, ' km/h')],
+      ['Time spent braking', fmt(m.brakingS, 1, ' s')],
+      ['Hard-braking events (> 0.4 g)', m.hardBrakes != null ? m.hardBrakes : '–'],
+      ['Peak braking deceleration', fmt(m.peakDecelG, 2, ' g')],
+      ['Brake reaction to sudden hazards (mean)', fmt(m.brakeRT, 2, ' s')],
+      ['Closest time-to-collision', m.minTTC != null ? HC.round(m.minTTC, 1) + ' s' : 'none in path'],
+      ['Shortest headway / time tailgating (< 1 s)', (m.minHeadway != null ? HC.round(m.minHeadway, 1) + ' s' : '–') + ' / ' + fmt(m.tailgateS, 1, ' s')],
+      ['Stopping distance at cruise, dry / wet', fmt(m.stopDistDryM, 1, ' m') + ' / ' + fmt(m.stopDistWetM, 1, ' m')]
+    ]);
+    var L = s.log, at = function (t) { var lo = 0, hi = L.t.length - 1; while (lo < hi) { var md = (lo + hi) >> 1; if (L.t[md] < t) lo = md + 1; else hi = md; } return lo; };
+    $('proHaz').innerHTML = s.events.map(function (e, i) {
+      var R = e.rec || {}, o = evOutcome(e, m), v0 = '–', pk = '–';
+      var t0 = e.onsetT;
+      if (t0 == null && L.t.length) { for (var q = 0; q < L.s.length; q++) if (L.s[q] >= e.s0) { t0 = L.t[q]; break; } }   // fixed features: speed on arrival
+      if (t0 != null && L.t.length) {
+        v0 = Math.round(L.v[at(t0)] * 3.6) + ' km/h';
+        var a = at(t0), b = at(t0 + 4), lo = L.v[a];
+        for (var j = a; j <= b; j++) lo = Math.min(lo, L.v[j]);
+        pk = Math.round(lo * 3.6) + ' km/h';
+      }
+      var rt = R.preBraked ? 'before onset' : R.brakeRT != null ? HC.round(R.brakeRT, 2) + ' s' : R.respT != null ? HC.round(R.respT, 2) + ' s (steer)' : '–';
+      return '<tr>' + td((i + 1) + '. ' + EVNAME[e.kind]) + td(v0, 'n') + td(rt, 'n') + td(pk, 'n') + td(R.minGap != null ? HC.round(R.minGap, 2) + ' m' : '–', 'n') + td(e.collisions ? 'Crash' : o[1], o[0]) + '</tr>';
+    }).join('');
+    var G2 = HC.GATES;
+    $('proRules').innerHTML = [
+      'Index below <b>' + G2.notFitIndex + '</b> = <b>Not fit to ride</b>.',
+      'Index ' + G2.notFitIndex + ' to ' + (G2.cautionIndex - 1) + ' = <b>Take a rest, then ride carefully</b>.',
+      'Index ' + G2.cautionIndex + ' or more = <b>Fit to ride</b>.',
+      'Safety overrides: two crashes in one ride = not fit; one crash = at least a rest.',
+      'With 3 or more stored good rides: change score ' + G2.cautionZ + '+ = rest, ' + G2.notFitZ + '+ = not fit.',
+      'This ride: index <b>' + (A.index == null ? '–' : A.index) + '</b> → <b>' + tr('verdict_' + A.verdict) + '</b>.'
+    ].map(function (x) { return '<li>' + x + '</li>'; }).join('');
+  }
+  function rideCsv(s) {
+    var L = s.log, keys = ['t', 's', 'y', 'v', 'psi', 'cmd', 'act', 'roll', 'yaw', 'pitch', 'brk', 'ax', 'ay', 'fu'].filter(function (k) { return L[k]; });
+    var head = { t: 't_s', s: 'distance_m', y: 'lane_pos_m', v: 'speed_mps', psi: 'heading_rad', cmd: 'lean_cmd_deg', act: 'lean_actual_deg', roll: 'head_roll_deg', yaw: 'head_yaw_deg', pitch: 'head_pitch_deg', brk: 'brake_0to1', ax: 'long_acc_mps2', ay: 'lat_acc_mps2', fu: 'grip_used_0to1' };
+    var out = [keys.map(function (k) { return head[k] || k; }).join(',')];
+    for (var i = 0; i < L.t.length; i++) out.push(keys.map(function (k) { var x = L[k][i]; return x == null ? '' : +(+x).toFixed(4); }).join(','));
+    return out.join('\n');
   }
   // g-g diagram (friction circle): every logged moment as sideways g (x) vs braking g (y); circles = grip limit dry / wet
   function ggChart(s) {
@@ -1860,6 +2019,12 @@
   }
   function download() { var f = resultFile(), a = document.createElement('a'); a.href = URL.createObjectURL(f.blob); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
   $('btnSave').onclick = download;
+  $('btnCsv').onclick = function () {
+    var s = S.result && S.result.session; if (!s) return;
+    var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rideCsv(s)], { type: 'text/csv' }));
+    a.download = 'headcheck_' + (s.riderId || 'ride') + '_' + String(s.startedAt).slice(0, 16).replace(/[:T]/g, '-') + '_log.csv';
+    document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  };
   $('btnShare').onclick = function () {
     var f = resultFile(), file = new File([f.blob], f.name, { type: 'application/json' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: 'HeadCheck result' }).catch(function () {});
