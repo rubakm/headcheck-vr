@@ -20,7 +20,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '2.1.1';
+  var VERSION = '2.2.0';
   var DEG = Math.PI / 180, RAD = 180 / Math.PI, G = 9.81;
 
   // ---------------------------------------------------------------------------
@@ -82,17 +82,19 @@
     logHz: 20,                         // logging rate
     holdAfterBrakeS: 1.0,              // throttle stays closed this long after releasing the brake
     brakeRampS: 0.25, brakeReleaseS: 0.12,
-    startSpeed: 5,
+    startSpeed: 7,
     steer: { deadzoneDeg: 1.2, maxRollDeg: 26, expo: 1.3 },
     filter: { minCutoff: 3.0, beta: 0.06, dCutoff: 1.0 },  // 1-euro filter on head roll
     laneHalf: 1.9, departY: 1.55, departHyst: 0.25,
     roadLeft: -2.3, roadRight: 5.9, centreLine: 1.9, oncomingY: 3.8,
     wind: { freqs: [0.07, 0.13, 0.23, 0.41], disp: [0.22, 0.13, 0.07, 0.035] },  // sum-of-sines lateral gusts
-    windScale: 1.0,
-    drt: { isiMin: 3, isiMax: 5, onS: 1.0, minRT: 0.1, maxRT: 2.5, quietPre: 0.9, quietPost: 2.6, firstAfter: 4 },
+    windScale: 0.7,                    // gentler gusts (v2.2): easier to hold the lane, still needs active control
+    drt: { enabled: false, isiMin: 3, isiMax: 5, onS: 1.0, minRT: 0.1, maxRT: 2.5, quietPre: 0.9, quietPost: 2.6, firstAfter: 4 },
     eyesOffPitchDeg: -28,              // looking further down than this = eyes off the road (phone on the handlebar)
     leadIn: 30, runOut: 25,
-    maxRideS: 200, zoneCreep: 5.0
+    maxRideS: 200, zoneCreep: 5.0,
+    // vehicle dynamics (v2.2): tyre-road grip, time-to-collision look-ahead, auto-rickshaw rollover threshold
+    dyn: { muDry: 0.8, muWet: 0.5, ttcLookM: 60, tailgateHeadwayS: 1.0, autoRollG: 0.45, refReactS: 1.0 }
   };
 
   // Events every session contains (order and positions vary by seed = "parallel forms")
@@ -258,14 +260,15 @@
     this.t = 0; this.done = false;
     this.st = {
       s: 0, y: 0, psi: 0, v: CONFIG.startSpeed, cmd: 0, act: 0, brake: 0, held: false, holdUntil: 0, zoneHold: false,
-      roll: 0, rollF: 0, yaw: 0, pitch: 0, yawRate: 0, kappa: 0, w: 0, kerbL: false, kerbR: false
+      roll: 0, rollF: 0, yaw: 0, pitch: 0, yawRate: 0, kappa: 0, w: 0, kerbL: false, kerbR: false, ax: 0, ay: 0, fu: 0, mu: 0.8
     };
     this.filter = new OneEuro(CONFIG.filter.minCutoff, CONFIG.filter.beta, CONFIG.filter.dCutoff);
     this.actors = []; this.fx = []; this.collisions = []; this.presses = []; this.releases = [];
     this.nextActorId = 1; this.kerbHits = 0; this.potholeHits = 0;
     this.events = route.events.map(function (e) { return Object.assign({}, e, { state: 'pending', onsetT: null, rec: {} }); });
     this.drt = { list: [], cur: null, next: CONFIG.drt.firstAfter + rr(this.rng, CONFIG.drt.isiMin, CONFIG.drt.isiMax) };
-    this.log = { hz: CONFIG.logHz, t: [], s: [], y: [], v: [], psi: [], cmd: [], roll: [], yaw: [], pitch: [], brk: [], w: [] };
+    this.log = { hz: CONFIG.logHz, t: [], s: [], y: [], v: [], psi: [], cmd: [], act: [], roll: [], yaw: [], pitch: [], brk: [], w: [], ax: [], ay: [], fu: [] };
+    this.dyn = { peakAy: 0, peakDecel: 0, peakFU: 0, highFUs: 0, skids: [], inSkid: false, peakLean: 0, peakYawRate: 0, minTTC: null, ttcT: null, minHeadway: null, tailgateS: 0, peakRoll: 0, rollWarn: 0, inRollWarn: false };
     this.nextLog = 0;
     this.depart = { out: false, list: [] };
     this.eyes = { off: false, start: 0, glances: [] };
@@ -285,6 +288,15 @@
     return a;
   };
   Sim.prototype.removeActor = function (a) { if (a) a.gone = true; };
+
+  // tyre-road friction coefficient under the vehicle: dry asphalt, or the puddle over the hidden pothole
+  Sim.prototype.gripAt = function (s, y) {
+    for (var i = 0; i < this.events.length; i++) {
+      var e = this.events[i];
+      if (e.kind === 'pothole_hidden' && Math.abs(s - e.pS) < 2.6 && Math.abs(y - e.puddleY) < e.puddleR) return CONFIG.dyn.muWet;
+    }
+    return CONFIG.dyn.muDry;
+  };
 
   Sim.prototype.inSlowZone = function (s) {
     for (var i = 0; i < this.events.length; i++) {
@@ -352,8 +364,9 @@
     if (st.held) st.brake = Math.min(1, st.brake + dt / cfg.brakeRampS);
     else st.brake = Math.max(0, st.brake - dt / cfg.brakeReleaseS);
     var inZone = this.inSlowZone(st.s);
+    var dec = 0;
     if (st.brake > 0) {
-      st.v = Math.max(0, st.v - st.brake * veh.brakeDecel * dt);
+      dec = st.brake * veh.brakeDecel;
       st.holdUntil = t + cfg.holdAfterBrakeS;
       if (inZone) st.zoneHold = true;
     } else {
@@ -369,6 +382,15 @@
     if (veh.control === 'lean') r = G * Math.tan(st.act * DEG) / Math.max(v, 2.5);
     else r = v * Math.tan(st.act * DEG) / veh.wheelBase;
     var rMax = v / 3; r = clamp(r, -rMax, rMax);
+    // friction circle: braking (ax) and cornering (ay = v * yaw rate) share one grip budget mu*g.
+    // Asking for more than the road can give = skid: the vehicle brakes less and runs wide.
+    var mu = this.gripAt(st.s, st.y), ay = v * r, fu = Math.sqrt(dec * dec + ay * ay) / (mu * G), D = this.dyn;
+    if (fu > 1 && v > 2) {
+      dec /= fu; r /= fu; ay = v * r;
+      if (!D.inSkid) { D.inSkid = true; D.skids.push({ t: round(t, 2), s: round(st.s, 1), use: round(fu, 2), surface: mu < CONFIG.dyn.muDry ? 'wet' : 'dry' }); this.fx.push({ type: 'skid' }); }
+    } else if (fu < 0.95) D.inSkid = false;
+    st.v = Math.max(0, st.v - dec * dt);
+    st.ax = -dec; st.ay = ay; st.fu = Math.min(fu, 1.5); st.mu = mu;
     st.yawRate = r;
     var w = this.wind(t) * Math.min(1, v / 3); st.w = w;
     var denom = Math.max(0.2, 1 - k * st.y);
@@ -401,11 +423,13 @@
     this.updateDRT();
     this.updatePhone();
     this.track();
+    this.trackDynamics(dt);
     if (this.t >= this.nextLog) {
       var L = this.log;
       L.t.push(round(this.t, 2)); L.s.push(round(st.s, 2)); L.y.push(round(st.y, 3)); L.v.push(round(st.v, 2));
-      L.psi.push(round(st.psi, 4)); L.cmd.push(round(st.cmd, 2)); L.roll.push(round(st.roll, 2));
+      L.psi.push(round(st.psi, 4)); L.cmd.push(round(st.cmd, 2)); L.act.push(round(st.act, 2)); L.roll.push(round(st.roll, 2));
       L.yaw.push(round(st.yaw, 1)); L.pitch.push(round(st.pitch, 1)); L.brk.push(round(st.brake, 2)); L.w.push(round(w, 3));
+      L.ax.push(round(st.ax, 2)); L.ay.push(round(st.ay, 2)); L.fu.push(round(st.fu, 2));
       this.nextLog += 1 / cfg.logHz;
       if (this.nextLog < this.t) this.nextLog = this.t + 1 / cfg.logHz;
     }
@@ -422,8 +446,37 @@
     else if (!off && e.off) { e.off = false; e.glances.push({ t: round(e.start, 2), d: round(this.t - e.start, 2), ring: this.phone.state === 'ring' }); }
   };
 
+  // vehicle-dynamics bookkeeping: peak forces and angles, time-to-collision and headway to whatever is ahead in our path
+  Sim.prototype.trackDynamics = function (dt) {
+    var st = this.st, D = this.dyn, veh = this.veh, c = CONFIG.dyn;
+    if (st.v > 3) {
+      D.peakAy = Math.max(D.peakAy, Math.abs(st.ay)); D.peakDecel = Math.max(D.peakDecel, -st.ax);
+      D.peakFU = Math.max(D.peakFU, st.fu); if (st.fu > 0.8) D.highFUs += dt;
+      D.peakLean = Math.max(D.peakLean, Math.abs(st.act)); D.peakYawRate = Math.max(D.peakYawRate, Math.abs(st.yawRate) * RAD);
+    }
+    if (veh.id === 'auto') {
+      var rr0 = Math.abs(st.ay) / (c.autoRollG * G); D.peakRoll = Math.max(D.peakRoll, rr0);
+      if (rr0 > 0.8 && !D.inRollWarn) { D.inRollWarn = true; D.rollWarn++; } else if (rr0 < 0.7) D.inRollWarn = false;
+    }
+    if (st.v < 2) return;
+    var tail = false;
+    for (var i = 0; i < this.actors.length; i++) {
+      var a = this.actors[i];
+      if (a.gone || !a.solid) continue;
+      var ds = a.s - st.s;
+      if (ds <= 0 || ds > c.ttcLookM || Math.abs(a.y - st.y) > a.halfY + veh.halfWidth + 0.15) continue;
+      var gap = ds - a.halfS - veh.front;
+      if (gap <= 0) continue;
+      var closing = st.v - a.v;
+      if (closing > 0.5) { var ttc = gap / closing; if (D.minTTC == null || ttc < D.minTTC) { D.minTTC = ttc; D.ttcT = this.t; } }
+      if (a.v > 1) { var hw = gap / st.v; if (D.minHeadway == null || hw < D.minHeadway) D.minHeadway = hw; if (hw < c.tailgateHeadwayS && st.v > 4) tail = true; }
+    }
+    if (tail) D.tailgateS += dt;
+  };
+
   Sim.prototype.updateDRT = function () {
     var d = this.drt, t = this.t, c = CONFIG.drt;
+    if (!c.enabled && !d.cur) return;
     if (d.cur) {
       if (d.cur.visible && t - d.cur.onset >= c.onS) { d.cur.visible = false; this.fx.push({ type: 'drt_off' }); }
       if (t - d.cur.onset > c.maxRT) { if (d.cur.outcome == null) d.cur.outcome = 'miss'; d.list.push(d.cur); d.cur = null; }
@@ -763,6 +816,11 @@
       drt: d.list.map(function (x) { return { onset: round(x.onset, 3), rt: x.rt == null ? null : round(x.rt, 3), outcome: x.outcome }; }),
       presses: this.presses, releases: this.releases,
       collisions: this.collisions, departures: this.depart.list, kerbHits: this.kerbHits, potholeHits: this.potholeHits,
+      dyn: { peakAy: round(this.dyn.peakAy, 2), peakDecel: round(this.dyn.peakDecel, 2), peakFU: round(this.dyn.peakFU, 2), highFUs: round(this.dyn.highFUs, 2),
+        skids: this.dyn.skids, peakLean: round(this.dyn.peakLean, 1), peakYawRate: round(this.dyn.peakYawRate, 1),
+        minTTC: this.dyn.minTTC == null ? null : round(this.dyn.minTTC, 2), ttcT: this.dyn.ttcT == null ? null : round(this.dyn.ttcT, 2),
+        minHeadway: this.dyn.minHeadway == null ? null : round(this.dyn.minHeadway, 2), tailgateS: round(this.dyn.tailgateS, 1),
+        peakRoll: round(this.dyn.peakRoll, 2), rollWarn: this.dyn.rollWarn },
       glances: this.eyes.glances, phone: { t0: this.phone.t0 == null ? null : round(this.phone.t0, 2), t1: this.phone.t1 == null ? null : round(this.phone.t1, 2) },
       answers: extra.answers || [],
       sessionS: extra.sessionS || null
@@ -931,6 +989,29 @@
     m.eyesOffMax = gl.length ? round(Math.max.apply(null, gl.map(function (g) { return g.d; })), 2) : 0;
     m.eyesOffTotal = round(gl.reduce(function (a, g) { return a + g.d; }, 0), 2);
     m.phoneGlance = gl.filter(function (g) { return g.ring; }).reduce(function (a, g) { return Math.max(a, g.d); }, 0);
+    // vehicle dynamics (angles and forces); stored as plain numbers so any vehicle type can be compared
+    var D = S.dyn || {}, veh = VEHICLES[S.vehicle] || VEHICLES.bike;
+    m.peakLatG = D.peakAy != null ? round(D.peakAy / G, 2) : null;
+    m.peakDecelG = D.peakDecel != null ? round(D.peakDecel / G, 2) : null;
+    m.peakGripUse = D.peakFU != null ? round(D.peakFU, 2) : null;
+    m.highGripS = D.highFUs != null ? D.highFUs : null;
+    m.skids = D.skids ? D.skids.length : 0;
+    m.peakLeanDeg = D.peakLean != null ? D.peakLean : null;
+    m.peakYawRateDeg = D.peakYawRate != null ? D.peakYawRate : null;
+    m.minTTC = D.minTTC != null ? D.minTTC : null;
+    m.minHeadway = D.minHeadway != null ? D.minHeadway : null;
+    m.tailgateS = D.tailgateS != null ? D.tailgateS : 0;
+    if (veh.id === 'auto' && D.peakRoll != null) { m.rolloverMargin = round(1 - D.peakRoll, 2); m.rolloverWarnings = D.rollWarn || 0; }
+    var lr = 0, ps = [];
+    if (L.act) for (var j = 1; j < L.act.length; j++) { if (mask[j] && mask[j - 1]) lr = Math.max(lr, Math.abs(L.act[j] - L.act[j - 1]) * L.hz); }
+    for (var q = 0; q < L.psi.length; q++) if (mask[q]) ps.push(L.psi[q] * RAD);
+    m.peakLeanRateDeg = L.act ? round(lr, 1) : null;
+    m.headingRmsDeg = ps.length > 100 ? round(Math.sqrt(mean(ps.map(function (x) { return x * x; }))), 2) : null;
+    // personal stopping distance at cruise speed: reaction distance + braking distance v^2 / (2 mu g)
+    var vc = veh.cruise, rt = m.brakeRT != null ? m.brakeRT : CONFIG.dyn.refReactS;
+    m.reactDistM = round(vc * rt, 1);
+    m.stopDistDryM = round(vc * rt + vc * vc / (2 * Math.min(CONFIG.dyn.muDry * G, veh.brakeDecel)), 1);
+    m.stopDistWetM = round(vc * rt + vc * vc / (2 * Math.min(CONFIG.dyn.muWet * G, veh.brakeDecel)), 1);
     // questions
     var ans = S.answers || [];
     m.answersN = ans.length; m.answersCorrect = ans.filter(function (a) { return a.correct; }).length;
@@ -948,10 +1029,13 @@
   // PROVISIONAL anchors (good -> 100, bad -> 0). They must be re-fitted from pilot data
   // of real riders; until then they come from published effect sizes + synthetic riders.
   var NORMS = {
-    sdlp: [0.24, 0.60], departures: [0, 4], brakeRT: [0.85, 1.8], drtRT: [480, 1000], drtMissRate: [0.05, 0.45], eyesOffMax: [1.0, 3.0]
+    sdlp: [0.30, 0.75], departures: [0, 6], brakeRT: [1.0, 2.2], drtRT: [480, 1000], drtMissRate: [0.05, 0.45], eyesOffMax: [1.5, 4.0],
+    peakGripUse: [0.9, 1.4], minTTC: [1.5, 0.4], tailgateS: [1, 10]
   };
-  var BASE_KEYS = ['sdlp', 'drtRT', 'drtMissRate', 'brakeRT', 'controlLagMs'];
-  var BASE_FLOOR = { sdlp: 0.04, drtRT: 45, drtMissRate: 0.06, brakeRT: 0.12, controlLagMs: 60 };
+  var BASE_KEYS = ['sdlp', 'brakeRT', 'controlLagMs', 'headingRmsDeg'];
+  var BASE_FLOOR = { sdlp: 0.05, brakeRT: 0.15, controlLagMs: 70, headingRmsDeg: 0.8 };
+  var LOWER_IS_WORSE = { minTTC: 1 };
+  var GATES = { cautionIndex: 60, notFitIndex: 45, cautionZ: 2.5, notFitZ: 3.8 };
 
   function goodness(x, anchors) {
     if (x == null || !isFinite(x)) return null;
@@ -962,9 +1046,11 @@
   function subscores(m) {
     var sc = {};
     sc.control = avg([goodness(m.sdlp, NORMS.sdlp), goodness(m.departures + 0.5 * m.kerbHits, NORMS.departures)]);
-    sc.reaction = avg([goodness(m.brakeRT, NORMS.brakeRT), goodness(m.drtRT, NORMS.drtRT),
+    sc.reaction = avg([goodness(m.brakeRT, NORMS.brakeRT), m.drtN ? goodness(m.drtRT, NORMS.drtRT) : null,
       m.brakeNoResponse > 0 ? Math.max(0, 100 - 50 * m.brakeNoResponse) : null]);
-    sc.attention = avg([goodness(m.drtMissRate, NORMS.drtMissRate), goodness(m.eyesOffMax, NORMS.eyesOffMax)]);
+    sc.attention = avg([m.drtN ? goodness(m.drtMissRate, NORMS.drtMissRate) : null, goodness(m.eyesOffMax, NORMS.eyesOffMax)]);
+    var hd = avg([goodness(m.peakGripUse, NORMS.peakGripUse), goodness(m.minTTC == null ? 3 : m.minTTC, NORMS.minTTC), goodness(m.tailgateS, NORMS.tailgateS)]);
+    sc.handling = hd == null ? null : clamp(hd - 10 * m.skids - (m.rolloverWarnings || 0) * 10, 0, 100);
     sc.hazards = clamp(100 - 30 * m.collisions - 12 * m.potholeHits - 10 * m.nearMisses, 0, 100);
     var rules = [];
     if (m.breakerKmh != null) rules.push(m.breakerKmh <= 20 ? 100 : m.breakerKmh <= 26 ? 50 : 0);
@@ -978,7 +1064,7 @@
     Object.keys(sc).forEach(function (k) { if (sc[k] != null) sc[k] = Math.round(sc[k]); });
     return sc;
   }
-  var WEIGHTS = { control: 0.2, reaction: 0.2, attention: 0.2, hazards: 0.2, rules: 0.1, cognition: 0.1 };
+  var WEIGHTS = { control: 0.2, reaction: 0.2, attention: 0.1, hazards: 0.2, handling: 0.1, rules: 0.1, cognition: 0.1 };
   function fitnessIndex(sc) {
     var tot = 0, w = 0;
     Object.keys(WEIGHTS).forEach(function (k) { if (sc[k] != null) { tot += sc[k] * WEIGHTS[k]; w += WEIGHTS[k]; } });
@@ -1005,7 +1091,7 @@
       BASE_KEYS.forEach(function (k) {
         if (base.med[k] == null || m[k] == null) return;
         var spread = Math.max(1.4826 * base.mad[k], BASE_FLOOR[k]);
-        z[k] = round((m[k] - base.med[k]) / spread, 2);
+        z[k] = round((LOWER_IS_WORSE[k] ? base.med[k] - m[k] : m[k] - base.med[k]) / spread, 2);
         acc.push(Math.max(0, z[k]) * Math.max(0, z[k])); n++;
       });
       comp = n ? round(Math.sqrt(mean(acc)), 2) : null;
@@ -1021,21 +1107,25 @@
     function bump(lv, key, params, sev) { level = Math.max(level, lv); reasons.push({ key: key, params: params || {}, sev: sev }); }
     if (m.collisions >= 2) bump(2, 'reason_collisions', { n: m.collisions }, 10);
     else if (m.collisions === 1) bump(1, 'reason_collision', {}, 8);
-    if (m.drtMissRate != null && m.drtMissRate >= 0.40) bump(2, 'reason_missed_lights', { n: m.drtN - m.drtHits - m.drtAnticip, total: m.drtN - m.drtAnticip }, 9);
-    else if (m.drtMissRate != null && m.drtMissRate >= 0.22) bump(1, 'reason_missed_lights', { n: m.drtN - m.drtHits - m.drtAnticip, total: m.drtN - m.drtAnticip }, 6);
-    if (index != null && index < 50) bump(2, 'reason_low_index', { index: index }, 7);
-    else if (index != null && index < 68) bump(1, 'reason_low_index', { index: index }, 4);
+    if (m.drtN && m.drtMissRate != null && m.drtMissRate >= 0.40) bump(2, 'reason_missed_lights', { n: m.drtN - m.drtHits - m.drtAnticip, total: m.drtN - m.drtAnticip }, 9);
+    else if (m.drtN && m.drtMissRate != null && m.drtMissRate >= 0.22) bump(1, 'reason_missed_lights', { n: m.drtN - m.drtHits - m.drtAnticip, total: m.drtN - m.drtAnticip }, 6);
+    if (index != null && index < GATES.notFitIndex) bump(2, 'reason_low_index', { index: index }, 7);
+    else if (index != null && index < GATES.cautionIndex) bump(1, 'reason_low_index', { index: index }, 4);
     if (comp != null) {
-      if (comp >= 3.2) bump(2, 'reason_below_usual', { z: comp }, 9);
-      else if (comp >= 2.0) bump(1, 'reason_below_usual', { z: comp }, 6);
-      if (z.drtRT >= 2 && base.med.drtRT) reasons.push({ key: 'reason_slower_than_usual', params: { pct: Math.round(100 * (m.drtRT / base.med.drtRT - 1)) }, sev: 5 });
+      if (comp >= GATES.notFitZ) bump(2, 'reason_below_usual', { z: comp }, 9);
+      else if (comp >= GATES.cautionZ) bump(1, 'reason_below_usual', { z: comp }, 6);
+      if (z.brakeRT >= 2 && base.med.brakeRT) reasons.push({ key: 'reason_slower_than_usual', params: { pct: Math.round(100 * (m.brakeRT / base.med.brakeRT - 1)) }, sev: 5 });
       if (z.sdlp >= 2) reasons.push({ key: 'reason_weaving', params: {}, sev: 5 });
     } else {
       if (m.sdlp != null && m.sdlp > 0.45) reasons.push({ key: 'reason_weaving', params: {}, sev: 4 });
     }
-    if (m.brakeRT != null && m.brakeRT > 1.5) reasons.push({ key: 'reason_slow_brake', params: { s: round(m.brakeRT, 1) }, sev: 5 });
+    if (m.brakeRT != null && m.brakeRT > 1.7) reasons.push({ key: 'reason_slow_brake', params: { s: round(m.brakeRT, 1) }, sev: 5 });
     if (m.brakeNoResponse > 0) reasons.push({ key: 'reason_no_brake', params: { n: m.brakeNoResponse }, sev: 6 });
-    if (m.eyesOffMax > 2.0) reasons.push({ key: 'reason_eyes_off', params: { s: round(m.eyesOffMax, 1) }, sev: 5 });
+    if (m.skids > 0) reasons.push({ key: 'reason_skid', params: { n: m.skids }, sev: 5 });
+    if (m.minTTC != null && m.minTTC < 0.8 && !m.collisions) reasons.push({ key: 'reason_close_call', params: { s: round(m.minTTC, 1) }, sev: 4 });
+    if (m.tailgateS > 5) reasons.push({ key: 'reason_tailgating', params: { s: Math.round(m.tailgateS) }, sev: 3 });
+    if (m.rolloverMargin != null && m.rolloverMargin < 0.15) reasons.push({ key: 'reason_rollover', params: {}, sev: 5 });
+    if (m.eyesOffMax > 2.5) reasons.push({ key: 'reason_eyes_off', params: { s: round(m.eyesOffMax, 1) }, sev: 5 });
     if (m.schoolOverPct != null && m.schoolOverPct > 40) reasons.push({ key: 'reason_school_speed', params: {}, sev: 4 });
     if (m.shoulderCheck === false) reasons.push({ key: 'reason_no_shoulder_check', params: {}, sev: 3 });
     if (m.ambulanceGiveS == null && m.ambulanceGiveS !== undefined) reasons.push({ key: 'reason_ambulance', params: {}, sev: 3 });
@@ -1268,7 +1358,7 @@
   }
 
   var API = {
-    VERSION: VERSION, CONFIG: CONFIG, VEHICLES: VEHICLES, BLUEPRINT: BLUEPRINT, NORMS: NORMS, WEIGHTS: WEIGHTS, BOT_PROFILES: BOT_PROFILES,
+    VERSION: VERSION, CONFIG: CONFIG, GATES: GATES, VEHICLES: VEHICLES, BLUEPRINT: BLUEPRINT, NORMS: NORMS, WEIGHTS: WEIGHTS, BOT_PROFILES: BOT_PROFILES,
     cleanMask: cleanMask, mulberry32: mulberry32, hashString: hashString, randn: randn, round: round, mean: mean, sd: sd, median: median, mad: mad, clamp: clamp, wrapDeg: wrapDeg,
     buildPath: buildPath, poseAt: poseAt, curvatureAt: curvatureAt, segIndex: segIndex, buildRoute: buildRoute,
     steerNorm: steerNorm, steerInverse: steerInverse, OneEuro: OneEuro,

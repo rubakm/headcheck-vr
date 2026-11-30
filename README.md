@@ -12,11 +12,18 @@ It runs in Chrome on an Android phone inside a Cardboard-type headset (tested de
 
 Open the simulator on a laptop. The start page has a **Project demo** card:
 
-1. **Watch a simulated rider.** Pick *Rested*, then *Impaired*. A computer-controlled rider takes the full check while a **live measurements** panel shows speed, lane weaving (SDLP), red-light reactions, crashes and eyes-off-road, plus a feed of each hazard and its outcome. Use the **1× / 2× / 4×** playback buttons to speed it up. Each simulated rider is compared with its own normal, built from three rested rides simulated in the background, exactly as a real rider is after three good checks.
-2. **Ride it yourself.** *Start a practice ride*: `A`/`D` or `←`/`→` to lean, hold `Space` to brake, tap `Space` when the red light appears, `1 2 3` to answer. The live panel is shown for practice rides only; a recorded check never shows it.
+1. **Watch a simulated rider.** Pick *Rested*, then *Impaired*. A computer-controlled rider takes the full check while a **live measurements** panel shows speed, lane weaving (SDLP), grip used from the tyres, closest time-to-collision, crashes and eyes-off-road, plus a feed of each hazard and its outcome. Use the **1× / 2× / 4×** playback buttons to speed it up. Each simulated rider is compared with its own normal, built from three rested rides simulated in the background, exactly as a real rider is after three good checks.
+2. **Ride it yourself.** *Start a practice ride*: `A`/`D` or `←`/`→` to lean, hold `Space` to brake, `1 2 3` to answer. The live panel is shown for practice rides only; a recorded check never shows it.
 3. **Open the fleet dashboard** to see results over days and a validation run with simulated riders.
 
-The results page shows the verdict with reasons, the six sub-scores, a **ride chart** (lane position and speed over time, with hazards, red lights, crashes and braking marked), a hazard-by-hazard table and the raw measurements.
+The results page shows the verdict with reasons, the seven sub-scores, a **ride chart** (lane position, grip used and speed over time, with hazards, skids, crashes and braking marked), a **vehicle-dynamics card** (friction-circle diagram, angles and forces, personal stopping distance), a hazard-by-hazard table and the raw measurements.
+
+### What changed in 2.2
+
+- **No red light.** The button is only the brake. Attention now comes from looking away from the road; reactions from brake reaction and steering delay.
+- **Vehicle-dynamics analysis.** The engine tracks the angles and forces of the ride: lean (or steering) angle and its rate, yaw rate, heading error, sideways and braking g, and grip used from the tyres on a friction circle. Asking for more grip than the road has (for example braking hard while leaned over in the puddle) makes the vehicle skid and run wide. Closest time-to-collision, following gap and, for the auto-rickshaw, a rollover margin are measured. The results page shows a friction-circle diagram and the rider's own stopping distance (reaction distance + v² / 2a) on dry and wet roads.
+- **Easier to pass.** Gentler wind gusts, fairer score anchors and lower cut-offs (take a break below 60, not fit below 45; change vs own normal 2.5 / 3.8). Rested simulated riders pass every time; every impaired one is still flagged. Moderately tired riders are flagged less often than before (about two in three), which is the trade-off of an easier check.
+- **Look and speed.** Brighter, more saturated street lighting, pixel-ratio cap on phones for a steadier frame rate, and shorter fixed phases (order 4.5 s, verdict 5 s, 8 s per question).
 
 ### What changed in 2.1
 
@@ -36,7 +43,7 @@ Two-wheeler riders are the largest group of road deaths in India: 74,897 of 1,68
 | Ready | – | Rider puts on the headset, looks ahead and presses the button. |
 | Calibrate | ~3 s | Rider holds still; the resting head tilt and pitch are recorded and removed, and "straight ahead" is reset. |
 | Order | 5 s | A delivery order is announced: "house number 47". The rider must remember it. |
-| Ride | ~130 s | A randomised street with 11 Indian traffic situations, a red-light vigilance task, wind gusts, oncoming traffic and a ringing phone. |
+| Ride | ~130 s | A randomised street with 11 Indian traffic situations, wind gusts, oncoming traffic and a ringing phone. |
 | Questions | ~10 s | Memory, situation awareness and a judgement question in the rider's language, answered by looking at an option. |
 | Verdict | 8 s | Verdict, score and main reason, shown and spoken in the rider's language. |
 
@@ -63,7 +70,7 @@ Every session builds a new street from a random seed (parallel test forms), so r
 | Measure | How | Why it matters |
 |---|---|---|
 | Lane weaving (SDLP) | Standard deviation of lateral position on clean stretches | The reference measure for impaired driving; +2.4 cm is the accepted "clinically relevant" change, matched to a blood alcohol level of 0.5 g/L |
-| Red-light reaction (DRT) | Small red light every 3–5 s, on for 1 s; valid responses 100–2500 ms; earlier presses count as anticipation | Detection-response task timings follow ISO 17488; used here as a vigilance probe during riding |
+| Vehicle dynamics (v2.2) | Lean angle, lean rate, yaw rate, heading error, sideways g = v²/R (for a leaning bike ≈ tan(lean)), braking g, grip used = √(ax² + ay²) / (μg), skids, closest time-to-collision, following gap, auto-rickshaw rollover margin | Friction circle: braking and cornering share one grip budget (dry μ 0.8, wet 0.5). The same angles and forces describe any vehicle |
 | Brake reaction | Time from hazard onset to brake | Sudden-hazard response |
 | Steering control lag | Cross-correlation between the rider's aim-point error and their steering | Slower, sluggish control when tired |
 | Hazards and collisions | Collisions, near misses, potholes hit, running wide in the turn | Direct safety outcome |
@@ -73,8 +80,8 @@ Every session builds a new street from a random seed (parallel test forms), so r
 
 ## Verdict
 
-1. Six sub-scores (lane control, reactions, attention, hazards, rules, memory) combine into a **fitness index** out of 100.
-2. **Gates**: 2+ collisions or 40%+ missed lights → not fit; 1 collision or 22%+ missed → take a break; index below 50 → not fit; below 68 → take a break.
+1. Seven sub-scores (lane control, reactions, attention, hazards, handling, rules, memory) combine into a **fitness index** out of 100.
+2. **Gates**: 2+ collisions → not fit; 1 collision → take a break; index below 45 → not fit; below 60 → take a break.
 3. **Personal baseline**: after 3 good rides, each check is also compared with the rider's own normal (median and spread of the last 10 good rides). A change score of 2.0 or more → take a break; 3.2 or more → not fit. This catches a rider who is still "average" but far below their own usual level.
 4. **Not valid** if the head barely moved (headset not worn), the button was mashed, or the ride was not finished.
 

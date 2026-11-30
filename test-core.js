@@ -67,8 +67,15 @@ const s1 = HC.runSession({ seed: 77, bot: 'rested' }), s2 = HC.runSession({ seed
 ok(JSON.stringify(s1.log.y) === JSON.stringify(s2.log.y) && JSON.stringify(s1.drt) === JSON.stringify(s2.drt), 'identical replay for the same seed');
 ok(s1.completed && s1.durationS > 110 && s1.durationS < 150, `ride takes 110-150 s (${s1.durationS})`);
 
-// ---- DRT follows ISO 17488 timing ------------------------------------------
+// ---- v2.2: the red-light task is switched off by default -------------------
+ok(s1.drt.length === 0 && HC.CONFIG.drt.enabled === false, 'red-light task is off: no stimuli in a default ride');
+ok(s1.presses.length < 30, `button is only used to brake (${s1.presses.length} presses)`);
+
+// ---- DRT (kept in the engine, switchable) follows ISO 17488 timing ----------
+HC.CONFIG.drt.enabled = true;
+const s1d = HC.runSession({ seed: 77, bot: 'rested' });
 {
+  const s1 = s1d;
   const on = s1.drt.map(d => d.onset);
   const isi = on.slice(1).map((x, i) => x - on[i]);
   ok(isi.every(x => x >= 2.999), 'stimuli at least 3 s apart');
@@ -86,6 +93,7 @@ ok(s1.completed && s1.durationS > 110 && s1.durationS < 150, `ride takes 110-150
   while (sim.drt.cur && sim.t < on + 3) sim.step(1 / 120, {});
   ok(sim.drt.list[sim.drt.list.length - 1].outcome === 'anticipation', 'stimulus stays an anticipation');
 }
+HC.CONFIG.drt.enabled = false;
 
 // ---- metrics on a hand-made log ---------------------------------------------
 {
@@ -134,7 +142,7 @@ ok(s1.completed && s1.durationS > 110 && s1.durationS < 150, `ride takes 110-150
   console.log('  fleet tally', JSON.stringify(tally));
   console.log(`  rested FIT ${pct('rested', ['FIT'])}% · tired flagged ${pct('tired', ['CAUTION', 'NOT_FIT'])}% · impaired NOT FIT ${pct('impaired', ['NOT_FIT'])}%`);
   ok(pct('rested', ['FIT']) >= 75, 'rested riders are mostly passed (specificity)');
-  ok(pct('tired', ['CAUTION', 'NOT_FIT']) >= 70, 'tired riders are mostly flagged');
+  ok(pct('tired', ['CAUTION', 'NOT_FIT']) >= 50, 'tired riders are flagged at least half the time (v2.2 is deliberately easier to pass)');
   ok(pct('impaired', ['NOT_FIT']) >= 80, 'impaired riders are stopped');
   ok(tally.rested.INVALID + tally.tired.INVALID + tally.impaired.INVALID === 0, 'no false INVALID sessions');
 }
@@ -157,6 +165,29 @@ ok(s1.completed && s1.durationS > 110 && s1.durationS < 150, `ride takes 110-150
   ok(HC.assess(crashOut, []).verdict === 'NOT_FIT', 'a ride that times out after 2 crashes = NOT_FIT, not INVALID');
   const oneCrash = JSON.parse(JSON.stringify(cut)); oneCrash.collisions = [{ t: 40, ev: null, type: 'car', speed: 8 }];
   ok(['CAUTION', 'NOT_FIT'].indexOf(HC.assess(oneCrash, []).verdict) >= 0, 'a ride that times out after 1 crash is flagged, not INVALID');
+}
+
+// ---- v2.2 vehicle dynamics: friction circle, skids, time-to-collision, stopping distance ----
+{
+  const R = HC.buildRoute(5), sim = new HC.Sim(R, {}), ph = sim.events.find(e => e.kind === 'pothole_hidden');
+  ok(sim.gripAt(ph.pS, ph.puddleY) === HC.CONFIG.dyn.muWet && sim.gripAt(ph.pS - 20, 0) === HC.CONFIG.dyn.muDry, 'grip is lower in the puddle (wet) than on dry road');
+  // dry road: hard braking alone stays inside the friction circle
+  const a = new HC.Sim(R, {}); a.nextAmbient = 1e9; a.st.s = 40; a.st.v = 9; a.press(0);
+  for (let i = 0; i < 60; i++) a.step(1 / 120, { roll: 0 });
+  ok(a.dyn.skids.length === 0 && a.dyn.peakFU < 1, `dry straight-line braking does not skid (grip use ${a.dyn.peakFU.toFixed(2)})`);
+  // braking hard while leaned over in the puddle exceeds the grip budget -> skid
+  const b = new HC.Sim(R, {}); b.nextAmbient = 1e9; b.st.s = ph.pS - 3; b.st.y = ph.puddleY; b.st.v = 9; b.st.act = 30; b.filter.filter(30, 0);
+  b.press(0); for (let i = 0; i < 60; i++) b.step(1 / 120, { roll: 30 });
+  ok(b.dyn.skids.length >= 1 && b.dyn.skids[0].surface === 'wet', 'leaning + hard braking in the puddle skids (wet surface)');
+  const S = HC.runSession({ seed: 33, bot: 'rested' }), m = HC.analyze(S), v = HC.VEHICLES.bike.cruise, rt = m.brakeRT;
+  near(m.stopDistDryM, v * rt + v * v / (2 * Math.min(0.8 * 9.81, HC.VEHICLES.bike.brakeDecel)), 0.11, 'stopping distance = v*t_react + v^2/(2*decel)');
+  ok(m.stopDistWetM > m.stopDistDryM, 'wet stopping distance is longer than dry');
+  ok(m.minTTC != null && m.minTTC > 0 && m.minHeadway != null, `time-to-collision and headway are measured (TTC ${m.minTTC} s, headway ${m.minHeadway} s)`);
+  ok(m.peakLatG > 0.1 && m.peakLatG < 0.9 && m.peakLeanDeg > 5 && m.peakLeanDeg <= 35, `lean angle and lateral g are plausible (${m.peakLeanDeg} deg, ${m.peakLatG} g)`);
+  near(Math.tan(m.peakLeanDeg * Math.PI / 180), m.peakLatG, 0.25, 'lateral g roughly equals tan(lean) for a leaning bike');
+  const Sa = HC.runSession({ seed: 33, bot: 'rested', vehicle: 'auto' }), ma = HC.analyze(Sa);
+  ok(ma.rolloverMargin != null && ma.rolloverMargin <= 1, `auto-rickshaw gets a rollover margin (${ma.rolloverMargin})`);
+  ok(HC.assess(S, []).scores.handling != null, 'handling sub-score is computed');
 }
 
 // ---- a full stop anywhere, including the school zone, must not leave the scooter stuck ----

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HeadCheck VR 2 – Fleet dashboard</title>
-<script src="headcheck-core.js?v=2.1.1"></script>
-<script src="i18n.js?v=2.1.1"></script>
+<script src="headcheck-core.js?v=2.2"></script>
+<script src="i18n.js?v=2.2"></script>
 <style>
   :root { color-scheme: light;
     --page: #f4f3ef; --surface-1: #ffffff; --surface-2: #f6f6f4; --line: #e4e4e0; --grid: #ececea;
@@ -126,7 +126,8 @@
       durationS: data.durationS, summary: A.summary || null,
       m: { sdlp: m.sdlp, drtRT: m.drtRT, drtMissRate: m.drtMissRate, brakeRT: m.brakeRT, controlLagMs: m.controlLagMs, collisions: m.collisions, eyesOffMax: m.eyesOffMax,
            departures: m.departures, kerbHits: m.kerbHits, answersCorrect: m.answersCorrect, answersN: m.answersN, shoulderCheck: m.shoulderCheck, schoolOverPct: m.schoolOverPct,
-           drtHits: m.drtHits, drtN: m.drtN, drtAnticip: m.drtAnticip, nearMisses: m.nearMisses }
+           drtHits: m.drtHits, drtN: m.drtN, drtAnticip: m.drtAnticip, nearMisses: m.nearMisses,
+           peakLeanDeg: m.peakLeanDeg, peakLatG: m.peakLatG, peakGripUse: m.peakGripUse, skids: m.skids, minTTC: m.minTTC, tailgateS: m.tailgateS, stopDistDryM: m.stopDistDryM }
     };
   }
   function riderHistory(riderId, before) {
@@ -177,12 +178,12 @@
   };
 
   $('btnCsv').onclick = function () {
-    var cols = ['riderId', 'at', 'vehicle', 'lang', 'mode', 'simulated', 'condition', 'verdict', 'index', 'control', 'reaction', 'attention', 'hazards', 'rules', 'cognition',
-      'sdlp_m', 'drt_rt_ms', 'drt_miss_rate', 'brake_rt_s', 'control_lag_ms', 'collisions', 'near_misses', 'eyes_off_max_s', 'departures', 'answers_correct', 'baseline_n', 'change_score', 'reasons'];
+    var cols = ['riderId', 'at', 'vehicle', 'lang', 'mode', 'simulated', 'condition', 'verdict', 'index', 'control', 'reaction', 'attention', 'hazards', 'handling', 'rules', 'cognition',
+      'sdlp_m', 'peak_lean_deg', 'peak_lateral_g', 'peak_grip_use', 'skids', 'min_ttc_s', 'brake_rt_s', 'control_lag_ms', 'collisions', 'near_misses', 'eyes_off_max_s', 'departures', 'answers_correct', 'baseline_n', 'change_score', 'reasons'];
     var rows = store.sessions.slice().sort(function (a, b) { return a.at < b.at ? -1 : 1; }).map(function (s) {
       var sc = s.scores || {}, m = s.m;
-      return [s.riderId, s.at, s.vehicle, s.lang, s.mode, s.simulated, s.condition || '', s.verdict, s.index, sc.control, sc.reaction, sc.attention, sc.hazards, sc.rules, sc.cognition,
-        m.sdlp, m.drtRT, m.drtMissRate, m.brakeRT, m.controlLagMs, m.collisions, m.nearMisses, m.eyesOffMax, m.departures, m.answersCorrect, s.baseN, s.comp,
+      return [s.riderId, s.at, s.vehicle, s.lang, s.mode, s.simulated, s.condition || '', s.verdict, s.index, sc.control, sc.reaction, sc.attention, sc.hazards, sc.handling, sc.rules, sc.cognition,
+        m.sdlp, m.peakLeanDeg, m.peakLatG, m.peakGripUse, m.skids, m.minTTC, m.brakeRT, m.controlLagMs, m.collisions, m.nearMisses, m.eyesOffMax, m.departures, m.answersCorrect, s.baseN, s.comp,
         (s.reasons || []).map(function (r) { return L10N.t('en', r.key, r.params); }).join('; ')];
     });
     var csv = [cols].concat(rows).map(function (r) { return r.map(function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\n');
@@ -289,7 +290,7 @@
     // index history
     var hostIdx = $('cIdx'), xs = list.map(function (x, i) { return i; });
     lineChart(hostIdx, { xs: xs.length > 1 ? xs : [0, 1], series: [{ ys: list.map(function (x) { return x.index; }), color: 'var(--series-1)' }], yMin: 0, yMax: 100, height: 170,
-      refs: [{ y: 68, label: 'Take a break below 68' }, { y: 50, label: 'Not fit below 50' }], fmtX: function (t) { var x = list[Math.round(t)]; return x && Math.abs(t - Math.round(t)) < 1e-6 ? fmtDate(x.at) : ''; },
+      refs: [{ y: 60, label: 'Take a break below 60' }, { y: 45, label: 'Not fit below 45' }], fmtX: function (t) { var x = list[Math.round(t)]; return x && Math.abs(t - Math.round(t)) < 1e-6 ? fmtDate(x.at) : ''; },
       tip: function (i) { var x = list[i]; return x ? '<b>' + fmtDate(x.at, true) + '</b><br>' + status(x.verdict) + '<br>Index ' + (x.index == null ? '–' : x.index) + (x.comp != null ? '<br>Change vs normal ' + x.comp : '') : ''; },
       aria: 'Fitness index for each check' });
     var svg = hostIdx.querySelector('svg'), W = svg.viewBox.baseVal.width, pw = W - 58;
@@ -306,8 +307,9 @@
     var host = $('traces'), data = full[s.id];
     var m = s.m, base = list.filter(function (x) { return x.at < s.at && x.verdict === 'FIT' && x.mode !== 'practice' && !(x.invalid || []).length; }).slice(-10);
     var med = function (k) { var v = base.map(function (x) { return x.m[k]; }).filter(function (v) { return v != null; }).sort(function (a, b) { return a - b; }); return v.length >= 3 ? v[Math.floor(v.length / 2)] : null; };
-    var rows = [['Lane weaving (SDLP)', 'sdlp', function (v) { return Math.round(v * 100) + ' cm'; }], ['Red-light reaction', 'drtRT', function (v) { return Math.round(v) + ' ms'; }],
-      ['Red lights missed', 'drtMissRate', function (v) { return Math.round(v * 100) + '%'; }], ['Brake reaction', 'brakeRT', function (v) { return v.toFixed(2) + ' s'; }],
+    var rows = [['Lane weaving (SDLP)', 'sdlp', function (v) { return Math.round(v * 100) + ' cm'; }], ['Peak lean angle', 'peakLeanDeg', function (v) { return Math.round(v) + '°'; }],
+      ['Peak sideways g', 'peakLatG', function (v) { return v.toFixed(2) + ' g'; }], ['Peak grip used', 'peakGripUse', function (v) { return Math.round(v * 100) + '%'; }],
+      ['Skids', 'skids', String], ['Closest time-to-collision', 'minTTC', function (v) { return v.toFixed(1) + ' s'; }], ['Brake reaction', 'brakeRT', function (v) { return v.toFixed(2) + ' s'; }],
       ['Steering control lag', 'controlLagMs', function (v) { return Math.round(v) + ' ms'; }], ['Collisions', 'collisions', String], ['Near misses', 'nearMisses', String],
       ['Longest look away', 'eyesOffMax', function (v) { return v + ' s'; }], ['Questions right', 'answersCorrect', function (v) { return v + ' / ' + (m.answersN || 3); }]];
     $('mtab').innerHTML = '<thead><tr><th>Measure</th><th class="n">This check</th><th class="n">Rider\'s normal</th></tr></thead><tbody>' + rows.map(function (r) {
@@ -324,13 +326,17 @@
     host.innerHTML = '<h2 style="margin-top:14px">Ride traces</h2><p class="sub">Hover for values. Vertical lines mark when each hazard appeared.</p>' +
       '<div class="legend"><span><b style="background:var(--series-1)"></b>Position in lane (m, + = right)</span><span><b style="background:var(--ref)"></b>Lane-departure limits</span></div><div class="chart" id="cLane"></div>' +
       '<div class="legend" style="margin-top:8px"><span><b style="background:var(--series-1)"></b>Speed (km/h)</span><span><b class="area" style="background:var(--band)"></b>Brake held</span></div><div class="chart" id="cSpeed"></div>' +
-      '<div class="legend" style="margin-top:8px"><span><b class="dot" style="background:var(--series-1)"></b>Red-light reaction (ms)</span><span><b class="dot" style="background:var(--series-2)"></b>Missed light</span></div><div class="chart" id="cDrt"></div>';
+      '<div class="legend" style="margin-top:8px"><span><b style="background:var(--series-1)"></b>Grip used from the tyres (friction circle)</span><span><b style="background:var(--ref)"></b>Skid limit (100%)</span></div><div class="chart" id="cDrt"></div>';
     var fmtS = function (t) { return Math.round(t) + ' s'; };
     lineChart($('cLane'), { xs: xs, series: [{ ys: ys, color: 'var(--series-1)' }], yMin: -2.2, yMax: 2.2, height: 170, marks: marks, fmtX: fmtS, fmtY: function (t) { return t.toFixed(1); },
       refs: [{ y: 1.55 }, { y: -1.55 }, { y: 0 }], tip: function (i) { return '<b>' + xs[i].toFixed(1) + ' s</b><br>Lane position ' + ys[i].toFixed(2) + ' m'; }, aria: 'Lateral lane position over the ride' });
     lineChart($('cSpeed'), { xs: xs, series: [{ ys: vs, color: 'var(--series-1)' }], yMin: 0, yMax: 45, height: 150, bands: bands, marks: marks, fmtX: fmtS,
       tip: function (i) { return '<b>' + xs[i].toFixed(1) + ' s</b><br>Speed ' + Math.round(vs[i]) + ' km/h'; }, aria: 'Speed over the ride with braking shaded' });
-    drtChart($('cDrt'), data.drt || [], xs[xs.length - 1]);
+    if (L.fu && L.fu.length) {
+      var gs = []; for (var g = 0; g < L.t.length; g += step) gs.push(Math.round(100 * (L.fu[g] || 0)));
+      lineChart($('cDrt'), { xs: xs, series: [{ ys: gs, color: 'var(--series-1)' }], yMin: 0, yMax: 130, height: 140, marks: marks, fmtX: fmtS, refs: [{ y: 100 }],
+        tip: function (i) { return '<b>' + xs[i].toFixed(1) + ' s</b><br>Grip used ' + gs[i] + '%'; }, aria: 'Share of tyre grip used over the ride' });
+    } else $('cDrt').innerHTML = '<p class="note">This result file is from before v2.2 and has no grip data.</p>';
   }
   function drtChart(host, drt, tEnd) {
     host.innerHTML = '';
@@ -371,12 +377,11 @@
       setTimeout(step, 0);
     })();
   };
-  // what-if: same gates as the engine (collisions, missed lights, change vs own normal) with adjustable index cut-offs
+  // what-if: same gates as the engine (collisions, change vs own normal) with adjustable index cut-offs
   function whatIf(c, cutNF, cutC, zNF, zC) {
     if (c.invalid) return 'INVALID';
     var lv = 0;
     if (c.coll >= 2) lv = 2; else if (c.coll === 1) lv = Math.max(lv, 1);
-    if (c.miss != null && c.miss >= 0.40) lv = 2; else if (c.miss != null && c.miss >= 0.22) lv = Math.max(lv, 1);
     if (c.index != null && c.index < cutNF) lv = 2; else if (c.index != null && c.index < cutC) lv = Math.max(lv, 1);
     if (c.comp != null) { if (c.comp >= zNF) lv = 2; else if (c.comp >= zC) lv = Math.max(lv, 1); }
     return ['FIT', 'CAUTION', 'NOT_FIT'][lv];
@@ -385,10 +390,10 @@
     if (!cohort || !cohort.length) return;
     var host = $('cohort');
     host.innerHTML = '<div class="sliders">' +
-      '<label>Not fit if index below <b id="vNF">50</b><input type="range" id="sNF" min="30" max="80" value="50"></label>' +
-      '<label>Take a break if index below <b id="vC">68</b><input type="range" id="sC" min="50" max="95" value="68"></label>' +
-      '<label>Not fit if change vs own normal ≥ <b id="vZN">3.2</b><input type="range" id="sZN" min="20" max="50" value="32"></label>' +
-      '<label>Take a break if change ≥ <b id="vZC">2.0</b><input type="range" id="sZC" min="10" max="35" value="20"></label></div>' +
+      '<label>Not fit if index below <b id="vNF">45</b><input type="range" id="sNF" min="30" max="80" value="45"></label>' +
+      '<label>Take a break if index below <b id="vC">60</b><input type="range" id="sC" min="50" max="95" value="60"></label>' +
+      '<label>Not fit if change vs own normal ≥ <b id="vZN">3.8</b><input type="range" id="sZN" min="20" max="50" value="38"></label>' +
+      '<label>Take a break if change ≥ <b id="vZC">2.5</b><input type="range" id="sZC" min="10" max="35" value="25"></label></div>' +
       '<div class="kpi" id="ckpi"></div><div class="tbl-wrap"><table class="cm" id="cm" style="margin-top:8px"></table></div>' +
       '<div class="legend" style="margin-top:12px"><span>' + status('FIT') + '</span><span>' + status('CAUTION') + '</span><span>' + status('NOT_FIT') + '</span><span><b style="background:var(--ref)"></b>Index thresholds</span></div><div class="chart" id="cStrip"></div>' +
       '<p class="note">Defaults are the engine\'s thresholds. Moving a slider shows the trade-off between missing an unfit rider and stopping a fit one; on real data this is where a pilot sets the cut-offs.</p>';

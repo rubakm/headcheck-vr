@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>HeadCheck VR 2 – Fit-to-Ride Simulator</title>
 <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
-<script src="headcheck-core.js?v=2.1.1"></script>
-<script src="i18n.js?v=2.1.1"></script>
+<script src="headcheck-core.js?v=2.2"></script>
+<script src="i18n.js?v=2.2"></script>
 <style>
   :root { --ink:#14181d; --ink2:#5b6470; --line:#e3e6ea; --bg:#f3f1ec; --card:#fff; --accent:#0b5c6b; --amber:#f2a900;
           --good:#0a7d1c; --good-bg:#e4f4e6; --warn-bg:#fff2d9; --bad:#b8282a; --bad-bg:#fde7e7; --grey-bg:#eceff1; }
@@ -68,6 +68,8 @@
   .meas { display: grid; gap: 8px; margin-top: 10px; font-size: 13.5px; }
   .meas div { display: grid; grid-template-columns: 104px 1fr; gap: 10px; } .meas span { color: var(--ink2); }
   .chart svg { width: 100%; height: auto; display: block; margin-top: 8px; }
+  .dyn { display: grid; grid-template-columns: minmax(200px, 260px) 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 560px) { .dyn { grid-template-columns: 1fr; } }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink2); margin-top: 6px; }
   .legend i { display: inline-block; vertical-align: -1px; margin-right: 5px; } .legend .sw { width: 14px; height: 10px; border-radius: 2px; } .legend .dot { width: 8px; height: 8px; border-radius: 50%; }
   #demoRow .seg { margin-top: 6px; }
@@ -121,7 +123,7 @@
       </div></div>
       <div class="step"><span class="num">2</span><div>
         <b>Ride it yourself on this computer</b>
-        <p><b>A / D</b> or <b>← / →</b> to lean, hold <b>Space</b> to brake, tap <b>Space</b> when the red light appears. A practice ride with hints; nothing is stored.</p>
+        <p><b>A / D</b> or <b>← / →</b> to lean, hold <b>Space</b> to brake. A practice ride with hints; nothing is stored.</p>
         <button class="secondary" id="btnTry">Start a practice ride</button>
       </div></div>
       <div class="step"><span class="num">3</span><div>
@@ -160,17 +162,18 @@
     <div class="card" id="how">
       <div class="kicker">How it works</div>
       <h2>What the check measures</h2>
-      <p class="lead"><b>Tilt the head</b> left or right to lean and steer, like on a real bike. <b>Hold the headset button</b> to brake, and <b>tap</b> it whenever a small red light appears at the edge of view. Remember the <b>house number</b> from the delivery order.</p>
+      <p class="lead"><b>Tilt the head</b> left or right to lean and steer, like on a real bike. <b>Hold the headset button</b> to brake. Remember the <b>house number</b> from the delivery order.</p>
       <div class="meas">
         <div><b>Lane control</b><span>How much the rider weaves in the lane against wind gusts (SDLP), lane departures, kerb hits</span></div>
-        <div><b>Reactions</b><span>Brake reaction to sudden hazards; reaction to the red light (a detection-response task)</span></div>
-        <div><b>Attention</b><span>Red lights missed; longest look away from the road, for example when the phone rings</span></div>
+        <div><b>Reactions</b><span>Brake reaction to sudden hazards, and how quickly the steering corrects the line (control delay)</span></div>
+        <div><b>Attention</b><span>Longest look away from the road, for example when the phone on the handlebar rings</span></div>
+        <div><b>Handling</b><span>Vehicle dynamics: lean angle, sideways g, grip used from the tyres (friction circle), skids, closest time-to-collision, following distance</span></div>
         <div><b>Hazards</b><span>Crashes, near misses and potholes hit across 11 situations, such as a pedestrian stepping out from behind a bus</span></div>
         <div><b>Rules</b><span>Slowing for speed breakers, the school zone and a sharp turn; giving way to an ambulance; a shoulder check</span></div>
         <div><b>Memory</b><span>Three questions after the ride: the house number, the animal passed, a safety judgement</span></div>
       </div>
-      <p class="note">The six scores make a 0–100 fitness index. After three good rides, each new ride is also compared with the rider's own normal, so a slow but steady rider is not punished and a sudden drop is caught. Thresholds are provisional until tested with real riders. Results stay on the phone unless the operator downloads the result file.</p>
-      <p class="note">Without a headset: drag to look, <b>A / D</b> or <b>← / →</b> to lean, <b>Space</b> to brake and tap, <b>1 2 3</b> to answer, <b>Esc</b> to stop. On a phone, tilt the phone to steer and touch the screen to brake.</p>
+      <p class="note">The seven scores make a 0–100 fitness index. After three good rides, each new ride is also compared with the rider's own normal, so a slow but steady rider is not punished and a sudden drop is caught. Thresholds are provisional until tested with real riders. Results stay on the phone unless the operator downloads the result file.</p>
+      <p class="note">Without a headset: drag to look, <b>A / D</b> or <b>← / →</b> to lean, <b>Space</b> to brake, <b>1 2 3</b> to answer, <b>Esc</b> to stop. On a phone, tilt the phone to steer and touch the screen to brake.</p>
     </div>
   </div>
 </div>
@@ -189,7 +192,13 @@
     <div class="card">
       <b>The ride at a glance</b>
       <div class="chart" id="resChart"></div>
-      <div class="legend"><span><i class="sw" style="background:rgba(11,92,107,.18)"></i>Hazard (numbers match the table below)</span><span><i class="dot" style="background:#1b8a3a"></i>Red light caught</span><span><i class="dot" style="background:#c62828"></i>Red light missed</span><span>✕ Crash</span><span><i class="sw" style="background:rgba(198,40,40,.22)"></i>Braking</span><span><i class="sw" style="height:0;border-top:2px dashed rgba(198,40,40,.6);border-radius:0"></i>Lane limits</span></div>
+      <div class="legend"><span><i class="sw" style="background:rgba(11,92,107,.18)"></i>Hazard (numbers match the table below)</span><span><i class="sw" style="height:0;border-top:2px solid #b26a00;border-radius:0"></i>Grip used (skid above the line)</span><span style="color:#c62828">▲ Skid</span><span>✕ Crash</span><span><i class="sw" style="background:rgba(198,40,40,.22)"></i>Braking</span><span><i class="sw" style="height:0;border-top:2px dashed rgba(198,40,40,.6);border-radius:0"></i>Lane limits</span></div>
+    </div>
+    <div class="card">
+      <b>Vehicle dynamics: angles and forces</b>
+      <p class="note">How hard the rider asked the tyres to work. Braking and cornering share one grip budget, the friction circle. Dots outside the circle are skids. The same angles and forces apply to any vehicle.</p>
+      <div class="dyn"><div class="chart" id="resGG"></div><table><tbody id="resDyn"></tbody></table></div>
+      <p class="note" id="resStop"></p>
     </div>
     <div class="card">
       <b>Hazards and rules</b>
@@ -198,7 +207,7 @@
     <div class="card">
       <b>Measurements</b>
       <table><tbody id="resMetrics"></tbody></table>
-      <p class="note">The index combines lane control, reactions, attention, hazard handling, rules and memory. Once 3 good rides are stored on this phone, the verdict also compares today with this rider's own normal. Thresholds are provisional until calibrated with pilot riders.</p>
+      <p class="note">The index combines lane control, reactions, attention, hazards, handling (vehicle dynamics), rules and memory. Once 3 good rides are stored on this phone, the verdict also compares today with this rider's own normal. Thresholds are provisional until calibrated with pilot riders.</p>
     </div>
     <div id="demoRow" class="hidden">
       <p class="note" style="margin-top:16px">Watch another simulated rider and compare:</p>
@@ -222,8 +231,8 @@
   <div class="lv-grid">
     <div><span>Speed</span><b id="lvSpeed">–</b></div>
     <div><span>Lane weaving (SDLP)</span><b id="lvSdlp">–</b></div>
-    <div><span>Red lights caught</span><b id="lvDrt">–</b></div>
-    <div><span>Red-light reaction</span><b id="lvDrtRt">–</b></div>
+    <div><span>Grip used now</span><b id="lvGrip">–</b></div>
+    <div><span>Closest call (TTC)</span><b id="lvTTC">–</b></div>
     <div><span>Crashes</span><b id="lvCrash">0</b></div>
     <div><span>Eyes off road</span><b id="lvEyes">–</b></div>
   </div>
@@ -239,8 +248,8 @@
   xr-mode-ui="enabled: false" vr-mode-ui="enabled: false"
   webxr="referenceSpaceType: local" loading-screen="enabled: false"
   fog="type: linear; color: #e3d9c8; near: 30; far: 210" background="color: #e3d9c8">
-  <a-entity light="type: hemisphere; color: #eef3fa; groundColor: #8f7f66; intensity: 1.9"></a-entity>
-  <a-entity light="type: directional; color: #fff1dc; intensity: 2.3" position="-0.55 1 0.35"></a-entity>
+  <a-entity light="type: hemisphere; color: #eef3fa; groundColor: #7d6a52; intensity: 1.45"></a-entity>
+  <a-entity light="type: directional; color: #fff0d8; intensity: 2.5" position="-0.55 1 0.35"></a-entity>
   <a-entity id="rig">
     <a-entity id="seat" position="0 1.48 0">
       <a-entity id="cam" camera="userHeight: 0; fov: 75; near: 0.1; far: 320"
@@ -1425,9 +1434,9 @@
     say(tr('order', { n: S.route.houseNo }));
   }
   function briefTick() {
-    if (S.phaseT > 5.5) {
+    if (S.phaseT > 4.5) {
       setPhase('ride'); S.lastWall = performance.now(); S.acc = 0;
-      prompt(tr('drt_brief'), 6, tr('go')); say(tr('drt_brief'));
+      prompt(tr('ride_brief'), 5, tr('go')); say(tr('ride_brief'));
     }
   }
   function rideTick(dt) {
@@ -1461,6 +1470,7 @@
       else if (f.type === 'horn') horn(view && view.root, f.dur || 0.8, f.low);
       else if (f.type === 'siren_on') { if (!view) { syncActors(); view = S.actorViews[f.actor]; } S.sirenKill[f.actor] = siren(view && view.root); }
       else if (f.type === 'siren_off') { if (S.sirenKill[f.actor]) S.sirenKill[f.actor](); S.sirenKill[f.actor] = null; }
+      else if (f.type === 'skid') { thud(2); if (S.mode === 'practice') prompt(tr('skid'), 1.4); if (LIVE.on) liveFeed('Skid: more brake or lean than the tyres could hold', 'no'); }
       else if (f.type === 'collision') { S.flashUntil = S.clock + 0.45; thud(6); if (S.mode === 'practice') prompt(tr('crash'), 1.2); if (LIVE.on) liveFeed('Crash', 'no'); }
       else if (f.type === 'pothole' || f.type === 'bump' || f.type === 'kerb') { thud(f.severity || 3); S.jolt = 0.12; }
       else if (f.type === 'phone_ring') { ring(); if (LIVE.on) liveFeed('The phone on the handlebar is ringing', 'mid'); }
@@ -1494,7 +1504,7 @@
     var frac = h >= 0 ? Math.min(1, S.dwell / 1.2) : 0;
     HUD.ring.visible = frac > 0.02;
     HUD.ring.geometry.setDrawRange(0, 6 * Math.max(1, Math.round(frac * 48)));
-    if (S.qT > 10) recordAnswer(-1, null);
+    if (S.qT > 8) recordAnswer(-1, null);
   }
   function chooseAnswer(i) { drawOption(i, true, true); beep(880, 0.08, 0.08); recordAnswer(i, HC.round(S.qT, 2)); }
   function recordAnswer(choice, rt) {
@@ -1526,7 +1536,7 @@
     panelText(HUD.verdict, lines, { bg: 'rgba(12,20,24,0.92)', border: colr, gap: 22 });
     say(tr('verdict_' + A.verdict) + '. ' + tr('action_' + A.verdict));
   }
-  function verdictTick() { if (S.phaseT > 8) endSession(); }
+  function verdictTick() { if (S.phaseT > 5) endSession(); }
   function endSession() {
     if (S.phase === 'results') return;
     setPhase('results'); hideHUD(); $('hint').classList.add('hidden'); liveHide();
@@ -1645,9 +1655,9 @@
     $('resIndex').textContent = A.index == null ? '–' : A.index;
     $('resReasons').innerHTML = '';
     A.reasons.forEach(function (rs) { var li = document.createElement('li'); li.textContent = tr(rs.key, rs.params) + (S.lang === 'en' ? '' : '  ·  ' + L10N.t('en', rs.key, rs.params)); $('resReasons').appendChild(li); });
-    var names = { control: 'Lane control', reaction: 'Reactions', attention: 'Attention', hazards: 'Hazards', rules: 'Rules', cognition: 'Memory' };
+    var names = { control: 'Lane control', reaction: 'Reactions', attention: 'Attention', hazards: 'Hazards', handling: 'Handling', rules: 'Rules', cognition: 'Memory' };
     $('resBars').innerHTML = Object.keys(names).map(function (k) { var x = A.scores[k]; return '<div class="bar"><span>' + names[k] + '</span><i style="--w:' + (x == null ? 0 : x) + '%"></i><b>' + (x == null ? '–' : x) + '</b></div>'; }).join('');
-    $('resBase').textContent = A.baseline.ready ? (S.bot ? 'Compared with this simulated rider\'s own normal (' + A.baseline.n + ' rested rides simulated in the background).' : 'Compared with this rider\'s own normal (' + A.baseline.n + ' earlier good rides).') + ' Change score: ' + A.baseline.composite + ' (2 or more = take a break, 3.2 or more = not fit).'
+    $('resBase').textContent = A.baseline.ready ? (S.bot ? 'Compared with this simulated rider\'s own normal (' + A.baseline.n + ' rested rides simulated in the background).' : 'Compared with this rider\'s own normal (' + A.baseline.n + ' earlier good rides).') + ' Change score: ' + A.baseline.composite + ' (' + HC.GATES.cautionZ + ' or more = take a break, ' + HC.GATES.notFitZ + ' or more = not fit).'
       : 'Personal baseline: ' + A.baseline.n + ' of 3 good rides stored on this phone. Until then the verdict uses provisional fleet norms.';
     $('resChart').innerHTML = rideChart(s);
     $('demoRow').classList.toggle('hidden', !demoLike);
@@ -1658,14 +1668,56 @@
     }).join('');
     var rows = [
       ['Lane weaving (SDLP)', m.sdlp != null ? Math.round(m.sdlp * 100) + ' cm' : '–'], ['Lane departures / kerb hits', m.departures + ' / ' + m.kerbHits],
-      ['Red-light reaction (DRT)', m.drtRT != null ? m.drtRT + ' ms' : '–'], ['Red lights caught', m.drtHits + ' / ' + (m.drtN - m.drtAnticip)],
       ['Brake reaction, sudden hazards', m.brakeRT != null ? HC.round(m.brakeRT, 2) + ' s' : '–'], ['Steering control lag', m.controlLagMs != null ? m.controlLagMs + ' ms' : '–'],
       ['Longest look away from the road', m.eyesOffMax + ' s'], ['Questions right', m.answersCorrect + ' / ' + m.answersN], ['Collisions', m.collisions]
     ];
+    $('resGG').innerHTML = ggChart(s); $('resDyn').innerHTML = dynRows(m).map(function (r) { return '<tr><td>' + r[0] + '</td><td class="n">' + r[1] + '</td></tr>'; }).join('');
+    $('resStop').innerHTML = 'At ' + Math.round(HC.VEHICLES[s.vehicle].cruise * 3.6) + ' km/h your stopping distance is <b>' + m.stopDistDryM + ' m</b> on a dry road and <b>' + m.stopDistWetM + ' m</b> on a wet one: ' + m.reactDistM + ' m travelled while reacting (' + (m.brakeRT != null ? HC.round(m.brakeRT, 2) + ' s, your brake reaction' : '1.0 s, a typical reaction') + ') plus braking distance v² / (2 × deceleration).';
     $('resMetrics').innerHTML = rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td class="n">' + r[1] + '</td></tr>'; }).join('');
     $('results').classList.remove('hidden'); $('results').scrollTop = 0;
   }
-  // ride chart for the results screen: lane position and speed over time, with hazards, red lights, crashes and braking
+  // g-g diagram (friction circle): every logged moment as sideways g (x) vs braking g (y); circles = grip limit dry / wet
+  function ggChart(s) {
+    var L = s.log, n = L.t.length; if (!L.ay || !L.ay.length) return '';
+    var W = 260, c = 130, k = 140, o = [], G = 9.81, ink2 = '#5b6470';
+    var P = function (g) { return (c + k * g).toFixed(1); };
+    o.push('<svg viewBox="0 0 ' + W + ' ' + W + '" role="img" aria-label="Friction circle: sideways and braking acceleration">');
+    o.push('<line x1="10" x2="' + (W - 10) + '" y1="' + c + '" y2="' + c + '" stroke="#e3e6ea"/><line y1="10" y2="' + (W - 10) + '" x1="' + c + '" x2="' + c + '" stroke="#e3e6ea"/>');
+    o.push('<circle cx="' + c + '" cy="' + c + '" r="' + (k * 0.8).toFixed(1) + '" fill="rgba(11,92,107,.05)" stroke="#0b5c6b" stroke-width="1.5"/>');
+    o.push('<circle cx="' + c + '" cy="' + c + '" r="' + (k * 0.5).toFixed(1) + '" fill="none" stroke="#c98100" stroke-width="1.3" stroke-dasharray="4 3"/>');
+    var step = Math.max(1, Math.floor(n / 500));
+    for (var i = 0; i < n; i += step) {
+      if (L.v[i] < 3) continue;
+      var x = L.ay[i] / G, y = -(L.ax[i] || 0) / G, u = L.fu[i] || 0;
+      o.push('<circle cx="' + P(x) + '" cy="' + P(y) + '" r="2" fill="' + (u >= 1 ? '#c62828' : u > 0.8 ? '#c98100' : '#0b5c6b') + '" fill-opacity=".55"/>');
+    }
+    o.push('<text x="' + c + '" y="' + (c - k * 0.8 - 5) + '" font-size="10.5" text-anchor="middle" fill="#0b5c6b">dry grip 0.8 g</text>');
+    o.push('<text x="' + c + '" y="' + (c - k * 0.5 + 12) + '" font-size="10.5" text-anchor="middle" fill="#b26a00">wet 0.5 g</text>');
+    o.push('<text x="12" y="' + (c - 5) + '" font-size="10.5" fill="' + ink2 + '">left</text><text x="' + (W - 12) + '" y="' + (c - 5) + '" font-size="10.5" text-anchor="end" fill="' + ink2 + '">right</text>');
+    o.push('<text x="' + (c + 5) + '" y="' + (W - 12) + '" font-size="10.5" fill="' + ink2 + '">braking</text>');
+    o.push('</svg>');
+    return o.join('');
+  }
+  function dynRows(m) {
+    var f = function (v, d, u) { return v == null ? '–' : HC.round(v, d) + u; };
+    var r = [
+      [S.vehicle === 'auto' ? 'Peak steering angle' : 'Peak lean angle', f(m.peakLeanDeg, 0, '°')],
+      [S.vehicle === 'auto' ? 'Fastest steering movement' : 'Fastest lean change', f(m.peakLeanRateDeg, 0, '°/s')],
+      ['Peak yaw rate (turning speed)', f(m.peakYawRateDeg, 0, '°/s')],
+      ['Heading error from the road (RMS)', f(m.headingRmsDeg, 1, '°')],
+      ['Peak sideways acceleration', f(m.peakLatG, 2, ' g')],
+      ['Peak braking', f(m.peakDecelG, 2, ' g')],
+      ['Peak grip used (friction circle)', m.peakGripUse == null ? '–' : Math.round(m.peakGripUse * 100) + '%'],
+      ['Skids', m.skids],
+      ['Closest time-to-collision', f(m.minTTC, 1, ' s')],
+      ['Shortest following gap', f(m.minHeadway, 1, ' s')],
+      ['Time following too closely (under 1 s)', f(m.tailgateS, 1, ' s')]
+    ];
+    if (m.rolloverMargin != null) r.push(['Rollover safety margin (auto)', Math.round(m.rolloverMargin * 100) + '%']);
+    return r;
+  }
+
+  // ride chart for the results screen: lane position, grip used and speed over time, with hazards, skids, crashes and braking
   function rideChart(s) {
     var L = s.log, n = L.t.length; if (n < 2) return '';
     var W = 640, H = 258, x0 = 54, x1 = W - 8, T = L.t[n - 1] || 1, o = [];
@@ -1689,7 +1741,7 @@
     o.push('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + p2b + '" y2="' + p2b + '" stroke="#b9c0c7"/>');
     for (var tt = 0; tt <= T; tt += 30) o.push('<text x="' + X(tt) + '" y="' + (p2b + 15) + '" font-size="11" text-anchor="middle" fill="' + ink2 + '">' + tt + ' s</text>');
     o.push('<text x="' + (x0 - 6) + '" y="' + (+Y(1.55) + 4) + '" font-size="11" text-anchor="end" fill="' + ink2 + '">traffic</text><text x="' + (x0 - 6) + '" y="' + (+Y(-1.55) + 4) + '" font-size="11" text-anchor="end" fill="' + ink2 + '">kerb</text>');
-    o.push('<text x="' + (x0 - 6) + '" y="' + (p1b + 21) + '" font-size="11" text-anchor="end" fill="' + ink2 + '">red light</text>');
+    o.push('<text x="' + (x0 - 6) + '" y="' + (p1b + 21) + '" font-size="11" text-anchor="end" fill="' + ink2 + '">grip</text>');
     var b0 = null;                                                      // braking spans under the speed line
     for (var k = 0; k <= n; k++) {
       var on = k < n && L.brk[k] > 0.05;
@@ -1700,11 +1752,13 @@
     for (var q = 0; q < n; q += step) { py.push(X(L.t[q]) + ',' + Y(L.y[q])); pv.push(X(L.t[q]) + ',' + V(L.v[q] * 3.6)); }
     o.push('<polyline fill="none" stroke="' + acc + '" stroke-width="1.6" stroke-linejoin="round" points="' + py.join(' ') + '"/>');
     o.push('<polyline fill="none" stroke="' + acc + '" stroke-width="1.6" stroke-linejoin="round" points="' + pv.join(' ') + '"/>');
-    (s.drt || []).forEach(function (d) {
-      if (d.outcome === 'cut') return;
-      var c = d.outcome === 'hit' ? '#1b8a3a' : d.outcome === 'miss' ? '#c62828' : '#c98100';
-      o.push('<circle cx="' + X(d.onset) + '" cy="' + (p1b + 17) + '" r="3.2" fill="' + c + '"><title>Red light: ' + (d.outcome === 'hit' ? Math.round(d.rt * 1000) + ' ms' : d.outcome) + '</title></circle>');
-    });
+    if (L.fu && L.fu.length) {                                          // grip strip: friction-circle use, 1.0 = skid limit
+      var g0 = p1b + 8, g1 = p1b + 32, GY = function (u) { return (g1 - (g1 - g0) * Math.min(1.25, u) / 1.25).toFixed(1); }, pg = [];
+      o.push('<line x1="' + x0 + '" x2="' + x1 + '" y1="' + GY(1) + '" y2="' + GY(1) + '" stroke="#c62828" stroke-opacity=".5" stroke-dasharray="3 3"/>');
+      for (var q2 = 0; q2 < n; q2 += step) pg.push(X(L.t[q2]) + ',' + GY(L.fu[q2] || 0));
+      o.push('<polyline fill="none" stroke="#b26a00" stroke-width="1.3" points="' + pg.join(' ') + '"/>');
+    }
+    ((s.dyn && s.dyn.skids) || []).forEach(function (k) { o.push('<text x="' + X(k.t) + '" y="' + (p1b + 30) + '" font-size="11" text-anchor="middle" fill="#c62828">▲<title>Skid (' + k.surface + ')</title></text>'); });
     (s.collisions || []).forEach(function (c) { o.push('<text x="' + X(c.t) + '" y="' + (p1t + 12) + '" font-size="14" font-weight="700" text-anchor="middle" fill="#c62828">✕</text>'); });
     o.push('</svg>');
     return o.join('');
@@ -1713,12 +1767,12 @@
   // live measurement panel (flat view, demo and practice rides only; never shown during a recorded check)
   function liveHide() { LIVE.on = false; $('live').classList.add('hidden'); }
   function liveInit() {
-    LIVE = { on: S.view === 'flat' && (!!S.bot || S.mode === 'practice'), drtN: 0, ann: {}, done: {}, n: 0, sdl: null, phase: '' };
+    LIVE = { on: S.view === 'flat' && (!!S.bot || S.mode === 'practice'), ann: {}, done: {}, n: 0, sdl: null, phase: '', ttcRep: 9 };
     $('live').classList.toggle('hidden', !LIVE.on);
     if (!LIVE.on) return;
     $('lvWho').textContent = S.bot ? 'Simulated ' + S.botName + ' rider' : 'You · practice ride';
     $('lvFeed').innerHTML = ''; $('lvCrash').textContent = '0';
-    ['lvSpeed', 'lvSdlp', 'lvDrt', 'lvDrtRt', 'lvEyes'].forEach(function (id) { $(id).textContent = '–'; });
+    ['lvSpeed', 'lvSdlp', 'lvGrip', 'lvTTC', 'lvEyes'].forEach(function (id) { $(id).textContent = '–'; });
     $('lvCtrlSpeed').classList.toggle('hidden', !S.bot);
     liveSpeedButtons();
   }
@@ -1747,22 +1801,17 @@
     $('lvProg').style.width = Math.min(100, 100 * st.s / sim.path.length).toFixed(1) + '%';
     $('lvSpeed').textContent = S.phase === 'ride' ? Math.round(st.v * 3.6) + ' km/h' : '–';
     $('lvSdlp').textContent = sdl == null ? '–' : Math.round(sdl * 100) + ' cm';
-    var hits = 0, shown = 0, rts = [], all = sim.drt.list.concat(sim.drt.cur && sim.drt.cur.outcome === 'hit' ? [sim.drt.cur] : []);
-    all.forEach(function (x) { if (x.outcome === 'anticipation' || x.outcome === 'cut') return; shown++; if (x.outcome === 'hit') { hits++; rts.push(x.rt); } });
-    $('lvDrt').textContent = shown ? hits + ' / ' + shown : '–';
-    $('lvDrtRt').textContent = rts.length ? Math.round(1000 * HC.mean(rts)) + ' ms' : '–';
-    for (; LIVE.drtN < sim.drt.list.length; LIVE.drtN++) {
-      var x = sim.drt.list[LIVE.drtN];
-      if (x.outcome === 'hit') liveFeed('Red light caught in ' + Math.round(x.rt * 1000) + ' ms', 'ok');
-      else if (x.outcome === 'miss') liveFeed('Red light missed', 'no');
-      else if (x.outcome === 'anticipation') liveFeed('Pressed before the red light came on', 'mid');
-    }
+    var D = sim.dyn;
+    $('lvGrip').textContent = S.phase === 'ride' ? Math.round(100 * Math.min(st.fu, 1.5)) + '%' : '–';
+    $('lvGrip').style.color = st.fu >= 1 ? '#ff9e9e' : st.fu > 0.8 ? '#ffd27a' : '';
+    $('lvTTC').textContent = D.minTTC != null ? D.minTTC.toFixed(1) + ' s' : '–';
+    if (D.minTTC != null && D.minTTC < 1.2 && D.minTTC < LIVE.ttcRep - 0.25) { LIVE.ttcRep = D.minTTC; liveFeed('Close call: ' + D.minTTC.toFixed(1) + ' s from impact', D.minTTC < 0.6 ? 'no' : 'mid'); }
     $('lvCrash').textContent = sim.collisions.length;
     var g = 0; sim.eyes.glances.forEach(function (q) { g = Math.max(g, q.d); });
     $('lvEyes').textContent = sim.eyes.off ? 'looking away' : g ? 'longest ' + g.toFixed(1) + ' s' : 'on the road';
     $('lvDot').style.left = (50 + Math.max(-2.1, Math.min(2.1, st.y)) / 2.1 * 50).toFixed(1) + '%';
     $('lvDot').style.background = Math.abs(st.y) > CFG.departY ? '#ff6b6b' : '#ffffff';
-    $('lvLean').textContent = 'Head tilt ' + Math.round(st.roll || 0) + '° → lean ' + Math.round(st.cmd || 0) + '°';
+    $('lvLean').textContent = 'Head tilt ' + Math.round(st.roll || 0) + '° → lean ' + Math.round(st.act || 0) + '° · sideways ' + (Math.abs(st.ay || 0) / 9.81).toFixed(2) + ' g';
     sim.events.forEach(function (e) {
       if (e.state !== 'pending' && !LIVE.ann[e.id]) { LIVE.ann[e.id] = 1; liveFeed('Coming up: ' + EVNAME[e.kind] + (e.kind === 'animal' && e.animal ? ' (' + e.animal + ')' : ''), 'info'); }
       if (e.state === 'done' && !LIVE.done[e.id]) {
@@ -1830,7 +1879,9 @@
   // ========================================================================================
   function boot() {
     var r = sceneEl.renderer;
-    r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
+    r.toneMapping = THREE.NoToneMapping;                                     // v2.2: crisper, more saturated street than ACES
+    var mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+    if (r.setPixelRatio) r.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2));  // fill-rate cap: steadier frame rate on phones
     MAX_ANISO = r.capabilities && r.capabilities.getMaxAnisotropy ? Math.min(8, r.capabilities.getMaxAnisotropy()) : 4;
     buildSharedTextures(); initShared(); buildHUD();
     var sk = buildSky(); S.sky = sk.sky; S.sun = sk.sun; sceneEl.object3D.add(S.sky); sceneEl.object3D.add(S.sun);
