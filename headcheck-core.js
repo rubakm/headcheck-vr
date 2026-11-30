@@ -20,7 +20,7 @@
 (function (root) {
   'use strict';
 
-  var VERSION = '2.1.0';
+  var VERSION = '2.1.1';
   var DEG = Math.PI / 180, RAD = 180 / Math.PI, G = 9.81;
 
   // ---------------------------------------------------------------------------
@@ -92,7 +92,7 @@
     drt: { isiMin: 3, isiMax: 5, onS: 1.0, minRT: 0.1, maxRT: 2.5, quietPre: 0.9, quietPost: 2.6, firstAfter: 4 },
     eyesOffPitchDeg: -28,              // looking further down than this = eyes off the road (phone on the handlebar)
     leadIn: 30, runOut: 25,
-    maxRideS: 200
+    maxRideS: 200, zoneCreep: 5.0
   };
 
   // Events every session contains (order and positions vary by seed = "parallel forms")
@@ -358,7 +358,10 @@
       if (inZone) st.zoneHold = true;
     } else {
       if (st.zoneHold && !inZone) st.zoneHold = false;
-      if (!st.zoneHold && t >= st.holdUntil && st.v < veh.cruise) st.v = Math.min(veh.cruise, st.v + veh.accel * dt);
+      // after braking inside the school zone, creep back up to a safe speed under the limit instead of
+      // staying stopped (a full stop there used to leave the scooter stuck until the ride timed out)
+      var target = st.zoneHold ? Math.min(veh.cruise, CONFIG.zoneCreep) : veh.cruise;
+      if (t >= st.holdUntil && st.v < target) st.v = Math.min(target, st.v + veh.accel * dt);
     }
     // --- lateral dynamics in road (Frenet) coordinates
     var k = curvatureAt(this.path, st.s), v = st.v, r;

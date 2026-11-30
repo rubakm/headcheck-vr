@@ -159,6 +159,18 @@ ok(s1.completed && s1.durationS > 110 && s1.durationS < 150, `ride takes 110-150
   ok(['CAUTION', 'NOT_FIT'].indexOf(HC.assess(oneCrash, []).verdict) >= 0, 'a ride that times out after 1 crash is flagged, not INVALID');
 }
 
+// ---- a full stop anywhere, including the school zone, must not leave the scooter stuck ----
+{
+  for (const seed of [3, 11, 21]) {
+    const route = HC.buildRoute(seed), z = route.events.find(e => e.kind === 'school_zone');
+    for (const S0 of [z.signS + 5, (z.signS + z.zoneS1) / 2, z.zoneS1 - 5, 300]) {
+      const sim = new HC.Sim(route, {}), bot = new HC.Bot('rested', seed * 7919 + 13); bot.sim = sim; let ph = 0, t0 = 0;
+      while (!sim.done) { const inp = bot.act(sim); if (ph === 0 && sim.st.s >= S0) { ph = 1; sim.press(sim.t); } if (ph === 1 && sim.st.v === 0) { ph = 2; t0 = sim.t; } if (ph === 2 && sim.t - t0 > 1.5) { ph = 3; sim.release(sim.t); } sim.step(HC.CONFIG.dt, inp); }
+      ok(sim.st.s >= sim.path.length - 2 && sim.t < 190, `seed ${seed}: full stop at s=${Math.round(S0)}${S0 < z.zoneS1 && S0 > z.signS ? ' (school zone)' : ''} then release -> ride finishes (${sim.t.toFixed(0)} s)`);
+    }
+  }
+}
+
 // ---- speed ------------------------------------------------------------------
 {
   const t1 = Date.now(); HC.runSession({ seed: 99, bot: 'tired' });
